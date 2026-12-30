@@ -19,6 +19,17 @@ publishing backend/frontend images to GHCR (`ghcr.io/tylern4/scav/...`).
 
 ## Quick start
 
+Interactive setup — generates random passwords/secrets into `.env` and asks
+about DB name/user, the GM invite code, storage (bundled RustFS vs external
+S3), and host ports:
+
+```sh
+./setup.sh            # interactive; add --yes for defaults + generated secrets
+docker compose up --build
+```
+
+Or manually:
+
 ```sh
 cp .env.example .env   # adjust secrets (JWT_SECRET, INVITE_CODE, RUSTFS_*)
 docker compose up --build
