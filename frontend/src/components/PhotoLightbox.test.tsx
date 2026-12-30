@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { api } from '../api'
 import type { Submission } from '../types'
 import PhotoLightbox from './PhotoLightbox'
+import { UnitsProvider } from '../units'
 
 const submission: Submission = {
   id: 7,
@@ -40,7 +41,7 @@ describe('PhotoLightbox', () => {
     })
 
     render(
-      <PhotoLightbox submission={submission} canVerify onClose={() => {}} onChanged={onChanged} />,
+      <UnitsProvider><PhotoLightbox submission={submission} canVerify onClose={() => {}} onChanged={onChanged} /></UnitsProvider>,
     )
 
     expect(screen.getByText('Find the statue')).toBeInTheDocument()
@@ -55,7 +56,7 @@ describe('PhotoLightbox', () => {
   })
 
   it('hides verification controls for hunters', () => {
-    render(<PhotoLightbox submission={submission} canVerify={false} onClose={() => {}} />)
+    render(<UnitsProvider><PhotoLightbox submission={submission} canVerify={false} onClose={() => {}} /></UnitsProvider>)
     expect(screen.queryByRole('button', { name: /mark verified/i })).not.toBeInTheDocument()
   })
 })

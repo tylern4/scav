@@ -4,6 +4,7 @@ import { api } from './api'
 import { useAuth } from './auth'
 import GamePage from './pages/GamePage'
 import { useTheme } from './theme'
+import { useUnits } from './units'
 import Join from './pages/Join'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -37,6 +38,7 @@ export default function App() {
 function Home({ onLogout }: { onLogout: () => void }) {
   const { user } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const { units, setUnits } = useUnits()
   const navigate = useNavigate()
   const [games, setGames] = useState<Game[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -86,6 +88,24 @@ function Home({ onLogout }: { onLogout: () => void }) {
           </p>
         </div>
         <div className="topbar-actions">
+          <div className="unit-toggle" role="group" aria-label="Distance units">
+            <button
+              type="button"
+              className={units === 'metric' ? 'unit-active' : ''}
+              aria-pressed={units === 'metric'}
+              onClick={() => setUnits('metric')}
+            >
+              Metric
+            </button>
+            <button
+              type="button"
+              className={units === 'imperial' ? 'unit-active' : ''}
+              aria-pressed={units === 'imperial'}
+              onClick={() => setUnits('imperial')}
+            >
+              Imperial
+            </button>
+          </div>
           <button type="button" className="btn-ghost icon-btn" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
             {theme === 'dark' ? '☀️' : '🌙'}
           </button>

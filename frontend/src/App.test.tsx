@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { AuthProvider } from './auth'
+import { UnitsProvider } from './units'
 
 vi.mock('./api', () => ({
   getToken: () => null,
@@ -23,7 +24,9 @@ describe('App', () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
         <AuthProvider>
-          <App />
+          <UnitsProvider>
+            <App />
+          </UnitsProvider>
         </AuthProvider>
       </MemoryRouter>,
     )

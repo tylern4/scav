@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { formatDistance } from '../utils'
+import { useUnits } from '../units'
 import { ensureLeafletIcon } from './leafletIcon'
 
 ensureLeafletIcon()
@@ -18,6 +19,7 @@ interface Props {
  * and the geofence circle is drawn around it at the chosen radius.
  */
 export default function TaskPicker({ latitude, longitude, radiusMeters, onPick }: Props) {
+  const { units } = useUnits()
   const elRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const markerRef = useRef<L.Marker | null>(null)
@@ -100,7 +102,7 @@ export default function TaskPicker({ latitude, longitude, radiusMeters, onPick }
         {latitude !== null && longitude !== null
           ? ` Point: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}` +
             (radiusMeters && radiusMeters > 0
-              ? ` — can be completed within ${formatDistance(radiusMeters)} of the point.`
+              ? ` — can be completed within ${formatDistance(radiusMeters, units)}${units === 'imperial' ? ` (${formatDistance(radiusMeters, 'metric')})` : ''} of the point.`
               : ' — no geofence radius set.')
           : ' No point selected yet.'}
       </p>

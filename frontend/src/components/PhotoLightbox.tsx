@@ -3,6 +3,7 @@ import { BadgeCheck, X } from 'lucide-react'
 import { api } from '../api'
 import type { Submission } from '../types'
 import { circleRelation, formatDateTime, formatDistance } from '../utils'
+import { useUnits } from '../units'
 import { usePhotoObjectUrl } from './PhotoThumb'
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 /** Enlarged photo view for verifying a submission (click backdrop or Esc to close). */
 export default function PhotoLightbox({ submission, canVerify, onClose, onChanged }: Props) {
+  const { units } = useUnits()
   const [current, setCurrent] = useState<Submission | null>(submission)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -91,7 +93,7 @@ export default function PhotoLightbox({ submission, canVerify, onClose, onChange
               <>
                 📍 {current.exif_latitude.toFixed(5)}, {current.exif_longitude.toFixed(5)}
                 {current.distance_meters !== null
-                  ? ` · ${formatDistance(current.distance_meters)} from task`
+                  ? ` · ${formatDistance(current.distance_meters, units)} from task`
                   : ''}
               </>
             ) : (
@@ -104,13 +106,13 @@ export default function PhotoLightbox({ submission, canVerify, onClose, onChange
               if (!rel) return null
               return rel.inside ? (
                 <span className="badge done">
-                  inside circle by {formatDistance(rel.edgeDistanceMeters)} (radius{' '}
-                  {formatDistance(current.task_radius_meters)})
+                  inside circle by {formatDistance(rel.edgeDistanceMeters, units)} (radius{' '}
+                  {formatDistance(current.task_radius_meters, units)})
                 </span>
               ) : (
                 <span className="badge warn">
-                  outside circle by {formatDistance(rel.edgeDistanceMeters)} (radius{' '}
-                  {formatDistance(current.task_radius_meters)})
+                  outside circle by {formatDistance(rel.edgeDistanceMeters, units)} (radius{' '}
+                  {formatDistance(current.task_radius_meters, units)})
                 </span>
               )
             })()}

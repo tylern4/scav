@@ -158,7 +158,27 @@ a { color: var(--accent-ink); }
 }
 .brand h1 { margin: 0; font-size: 1.4rem; }
 .brand p { margin: 0.1rem 0 0; }
-.topbar-actions { display: flex; align-items: center; gap: 0.4rem; }
+.topbar-actions { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.unit-toggle {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-alt);
+}
+.unit-toggle button {
+  border: none; border-radius: 0; background: transparent; color: var(--muted);
+  padding: 0.35rem 0.7rem; font-size: 0.8rem; font-weight: 600; min-height: 38px;
+}
+.unit-toggle button:first-child { border-radius: 999px 0 0 999px; }
+.unit-toggle button:last-child { border-radius: 0 999px 999px 0; }
+@media (pointer: coarse) { .unit-toggle button { min-height: 44px; } }
+.unit-toggle button:hover:not(:disabled) { background: var(--hover); }
+.unit-toggle button.unit-active {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent-ink);
+}
+.unit-toggle button.unit-active:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+@media (max-width: 640px) { .topbar-actions { width: 100%; justify-content: flex-start; } }
 
 /* --- Layout & panels --- */
 .layout { display: grid; grid-template-columns: 300px 1fr; gap: 1.25rem; align-items: start; }

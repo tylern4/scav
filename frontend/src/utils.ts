@@ -1,5 +1,15 @@
-export function formatDistance(m: number | null | undefined): string {
+export type DistanceUnits = 'metric' | 'imperial'
+
+export function formatDistance(
+  m: number | null | undefined,
+  units: DistanceUnits = 'metric',
+): string {
   if (m === null || m === undefined) return '—'
+  if (units === 'imperial') {
+    const feet = m * 3.28084
+    if (feet < 5280) return `${Math.round(feet)} ft`
+    return `${(m / 1609.344).toFixed(1)} mi`
+  }
   if (m < 1000) return `${Math.round(m)} m`
   return `${(m / 1000).toFixed(1)} km`
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Camera, Copy, ImagePlus, MapPin, Trophy } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
+import { useUnits } from '../units'
 import PhotoLightbox from '../components/PhotoLightbox'
 import PhotoThumb from '../components/PhotoThumb'
 import TaskMap from '../components/TaskMap'
@@ -420,6 +421,7 @@ function TaskCard({
   onError: (msg: string) => void
   onViewSubmission?: (s: Submission) => void
 }) {
+  const { units } = useUnits()
   const fileRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const [note, setNote] = useState('')
@@ -462,8 +464,8 @@ function TaskCard({
         <p className="muted small">
           📍 {task.location_name ?? ''}{' '}
           {task.latitude !== null && task.longitude !== null ? `(${task.latitude.toFixed(5)}, ${task.longitude.toFixed(5)})` : ''}
-          {task.distance_meters !== null ? ` · ${formatDistance(task.distance_meters)} away` : ''}
-          {task.radius_meters ? ` · geofence ${formatDistance(task.radius_meters)}` : ''}
+          {task.distance_meters !== null ? ` · ${formatDistance(task.distance_meters, units)} away` : ''}
+          {task.radius_meters ? ` · geofence ${formatDistance(task.radius_meters, units)}` : ''}
         </p>
       )}
       <input
@@ -562,7 +564,7 @@ function TaskCard({
             <p className="muted small">
               Taken {formatDateTime(mySubmission.exif_taken_at ?? mySubmission.created_at)}
               {mySubmission.exif_latitude !== null
-                ? ` · 📍 ${mySubmission.exif_latitude.toFixed(5)}, ${mySubmission.exif_longitude?.toFixed(5)} (${formatDistance(mySubmission.distance_meters)} from task)`
+                ? ` · 📍 ${mySubmission.exif_latitude.toFixed(5)}, ${mySubmission.exif_longitude?.toFixed(5)} (${formatDistance(mySubmission.distance_meters, units)} from task)`
                 : ' · no EXIF location'}
             </p>
           )}
@@ -644,7 +646,7 @@ function CreateTaskForm({
         </div>
         <label>Points<input type="number" min={0} value={points} onChange={(e) => setPoints(e.target.value)} /></label>
         <label>
-          Completion circle radius (m)
+          Completion circle radius (meters)
           <input type="number" min={0} value={radius} onChange={(e) => setRadius(e.target.value)} />
         </label>
         <label className="wide">

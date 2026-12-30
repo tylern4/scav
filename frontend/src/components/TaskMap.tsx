@@ -3,6 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Submission, Task } from '../types'
 import { circleRelation, formatDateTime, formatDistance } from '../utils'
+import { useUnits } from '../units'
 import { ensureLeafletIcon } from './leafletIcon'
 
 ensureLeafletIcon()
@@ -15,11 +16,13 @@ interface Props {
 }
 
 export default function TaskMap({ tasks, submissions = [], origin, onSelect }: Props) {
+  const { units } = useUnits()
   const elRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
+  const fittedRef = useRef(false)
 
   useEffect(() => {
     if (!elRef.current || mapRef.current) return
@@ -63,7 +66,7 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
           fillOpacity: 0.1,
         })
           .bindPopup(
-            `<strong>${escapeHtml(t.title)}</strong><br/>Completion area: within ${formatDistance(t.radius_meters)} of this point`,
+            `<strong>${escapeHtml(t.title)}</strong><br/>Completion area: within ${formatDistance(t.radius_meters, units)} of this point`,
           )
           .addTo(layer)
       }
@@ -71,7 +74,7 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
         .bindPopup(
           `<strong>${escapeHtml(t.title)}</strong><br/>${escapeHtml(t.location_name ?? '')}<br/>` +
             `${t.points} pts${t.completed ? ' · completed ✓' : ''}` +
-            (t.distance_meters !== null ? `<br/>${formatDistance(t.distance_meters)} away` : ''),
+            (t.distance_meters !== null ? `<br/>${formatDistance(t.distance_meters, units)} away` : ''),
         )
         .addTo(layer)
       marker.on('click', () => onSelectRef.current?.(t))
@@ -129,14 +132,14 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
               : ' · awaiting verification') +
             `<br/>${s.exif_taken_at ? 'Taken' : 'Submitted'}: ${escapeHtml(formatDateTime(s.exif_taken_at ?? s.created_at))}<br/>` +
             (s.distance_meters !== null
-              ? `From task point: ${formatDistance(s.distance_meters)}`
+              ? `From task point: ${formatDistance(s.distance_meters, units)}`
               : 'Distance from task unknown') +
             (rel
               ? rel.edgeDistanceMeters === 0
-                ? `<br/><span style="color:var(--success);font-weight:700">On the completion circle edge (radius ${formatDistance(s.task_radius_meters)})</span>`
-                : `<br/><span style="color:${rel.inside ? 'var(--success)' : 'var(--warn)'};font-weight:700">${rel.inside ? 'Inside' : 'Outside'} completion circle — ${formatDistance(rel.edgeDistanceMeters)} ${rel.inside ? 'inside' : 'outside'} (radius ${formatDistance(s.task_radius_meters)})</span>`
+                ? `<br/><span style="color:var(--success);font-weight:700">On the completion circle edge (radius ${formatDistance(s.task_radius_meters, units)})</span>`
+                : `<br/><span style="color:${rel.inside ? 'var(--success)' : 'var(--warn)'};font-weight:700">${rel.inside ? 'Inside' : 'Outside'} completion circle — ${formatDistance(rel.edgeDistanceMeters, units)} ${rel.inside ? 'inside' : 'outside'} (radius ${formatDistance(s.task_radius_meters, units)})</span>`
               : s.task_radius_meters
-                ? `<br/>Circle radius: ${formatDistance(s.task_radius_meters)}`
+                ? `<br/>Circle radius: ${formatDistance(s.task_radius_meters, units)}`
                 : '') +
             (s.note ? `<br/>“${escapeHtml(s.note)}”` : ''),
         )
@@ -144,9 +147,20 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
       if (task) photoMarker.on('click', () => onSelectRef.current?.(task))
       bounds.push(photoPos)
     }
-    if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(0.15))
-    else if (bounds.length === 1) map.setView(bounds[0], 14)
-  }, [tasks, submissions, origin])
+    // Fit bounds once; later rebuilds (e.g. toggling units, which only
+    // changes popup text) must not reset the user's pan/zoom.
+    if (!fittedRef.current) {
+      if (bounds.length > 1) {
+        map.fitBounds(L.latLngBounds(bounds).pad(0.15))
+        fittedRef.current = true
+      } else if (bounds.length === 1) {
+        map.setView(bounds[0], 14)
+        fittedRef.current = true
+      }
+    } else if (bounds.length === 0) {
+      fittedRef.current = false
+    }
+  }, [tasks, submissions, origin, units])
 
   return <div ref={elRef} className="task-map" data-testid="task-map" />
 }
