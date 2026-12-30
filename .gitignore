@@ -226,3 +226,4 @@ __marimo__/
 node_modules/
 dist/
 tsconfig.tsbuildinfo
+docker-compose.override.yml
