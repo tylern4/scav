@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..access import get_accessible_game
 from ..auth import get_current_user
 from ..database import get_db
-from ..exif_utils import parse_exif
+from ..exif_utils import decode_heic_to_jpeg, is_heic, parse_exif
 from ..geo import haversine_m
 from ..models import Game, Submission, Task, User
 from ..schemas import SubmissionOut
@@ -65,11 +65,16 @@ async def submit_photo(
         raise HTTPException(status_code=400, detail=f"Unsupported photo type: {content_type}")
 
     exif = parse_exif(data)
+    # iPhone HEIC: store a JPEG conversion so browsers can display thumbnails.
+    stored_data = decode_heic_to_jpeg(data)
+    stored_type = "image/jpeg" if stored_data is not data and is_heic(data) else (content_type or "image/jpeg")
     ext = (photo.filename or "photo.jpg").rsplit(".", 1)[-1].lower() if "." in (photo.filename or "") else "jpg"
     if ext not in ("jpg", "jpeg", "png", "webp", "heic", "heif"):
         ext = "jpg"
+    if stored_type == "image/jpeg" and ext in ("heic", "heif"):
+        ext = "jpg"
     key = f"games/{task.game_id}/tasks/{task.id}/users/{user.id}/{uuid.uuid4().hex}.{ext}"
-    storage.put(key, data, content_type or "image/jpeg")
+    storage.put(key, stored_data, stored_type)
 
     distance = None
     if (
@@ -91,8 +96,8 @@ async def submit_photo(
     if sub is not None:
         old_key = sub.photo_key
         sub.photo_key = key
-        sub.content_type = content_type or "image/jpeg"
-        sub.size_bytes = len(data)
+        sub.content_type = stored_type
+        sub.size_bytes = len(stored_data)
         sub.note = note
         sub.exif_latitude = exif.latitude
         sub.exif_longitude = exif.longitude
@@ -111,8 +116,8 @@ async def submit_photo(
             game_id=task.game_id,
             user_id=user.id,
             photo_key=key,
-            content_type=content_type or "image/jpeg",
-            size_bytes=len(data),
+            content_type=stored_type,
+            size_bytes=len(stored_data),
             note=note,
             exif_latitude=exif.latitude,
             exif_longitude=exif.longitude,

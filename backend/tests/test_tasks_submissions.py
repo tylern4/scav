@@ -3,7 +3,7 @@ import io
 import piexif
 from PIL import Image
 
-from src.exif_utils import parse_exif
+from src.exif_utils import decode_heic_to_jpeg, is_heic, parse_exif
 from src.geo import dms_to_decimal, haversine_m
 
 
@@ -38,6 +38,14 @@ def test_haversine_and_dms():
     assert 100_000 < haversine_m(0, 0, 0, 1) < 112_000  # ~111 km per degree
     assert abs(dms_to_decimal(37, 46, 30, "N") - 37.775) < 1e-9
     assert abs(dms_to_decimal(122, 25, 10, "W") + 122.419444444) < 1e-6
+
+
+def test_heic_detection_and_jpeg_passthrough():
+    jpeg = _plain_jpeg()
+    assert is_heic(jpeg) is False
+    assert decode_heic_to_jpeg(jpeg) == jpeg
+    # Minimal ftyp header with an HEIC brand is detected as HEIC.
+    assert is_heic(b"\x00\x00\x00\x18ftypheic" + b"\x00" * 8) is True
 
 
 def test_parse_exif():

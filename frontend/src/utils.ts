@@ -22,6 +22,40 @@ export interface GeoPoint {
   lng: number
 }
 
+/**
+ * Current position with actionable errors. Geolocation only works in a
+ * secure context (HTTPS or localhost) — on a phone served over plain
+ * HTTP (e.g. a LAN IP) the browser blocks it, so say so explicitly.
+ */
+export function getMyLocation(): Promise<GeoPoint> {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('Geolocation is not supported by this browser. Enter coordinates manually below.'))
+      return
+    }
+    if (!window.isSecureContext) {
+      reject(
+        new Error(
+          'Location needs a secure connection (HTTPS or localhost) — browsers block GPS on plain-HTTP pages. Open Scav via HTTPS, or enter coordinates manually below.',
+        ),
+      )
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      (err) => {
+        const messages: Record<number, string> = {
+          1: 'Location permission denied — allow location for this site in your browser settings, or enter coordinates manually below.',
+          2: 'Position unavailable — your device could not determine its location. Try again, or enter coordinates manually below.',
+          3: 'Location timed out — try again, or enter coordinates manually below.',
+        }
+        reject(new Error(messages[err.code] ?? err.message))
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    )
+  })
+}
+
 export function haversineMeters(a: GeoPoint, b: GeoPoint): number {
   const R = 6_371_000
   const toRad = (x: number) => (x * Math.PI) / 180

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Camera, Copy, MapPin, Trophy } from 'lucide-react'
+import { Camera, Copy, ImagePlus, MapPin, Trophy } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
 import PhotoLightbox from '../components/PhotoLightbox'
@@ -7,7 +7,7 @@ import PhotoThumb from '../components/PhotoThumb'
 import TaskMap from '../components/TaskMap'
 import TaskPicker from '../components/TaskPicker'
 import type { Game, LeaderboardEntry, Member, Submission, Task } from '../types'
-import { formatDateTime, formatDistance, parseTags } from '../utils'
+import { formatDateTime, formatDistance, getMyLocation, parseTags } from '../utils'
 
 const sortOptions = [
   { value: 'newest', label: 'Newest first' },
@@ -87,10 +87,15 @@ export default function GamePage({
   useEffect(() => {
     if (sort !== 'nearest' || origin || geoRequested.current) return
     geoRequested.current = true
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => setError('Location unavailable — enter coordinates nearby or sort by something else.'),
-    )
+    getMyLocation()
+      .then((pos) => {
+        setOrigin(pos)
+        setManualOrigin(false)
+      })
+      .catch((e) => {
+        setError(e instanceof Error ? e.message : 'Could not get your location.')
+        setManualOpen(true)
+      })
   }, [sort, origin])
 
   const categories = useMemo(
@@ -114,14 +119,43 @@ export default function GamePage({
     return m
   }, [submissions, user?.id])
 
-  function locateMe() {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => {
-        setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude })
-        setSort('nearest')
-      },
-      () => setError('Could not get your location.'),
-    )
+  const [manualLat, setManualLat] = useState('')
+  const [manualLng, setManualLng] = useState('')
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualOrigin, setManualOrigin] = useState(false)
+
+  async function locateMe() {
+    setError('')
+    try {
+      setOrigin(await getMyLocation())
+      setManualOrigin(false)
+      setSort('nearest')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not get your location.')
+      setManualOpen(true)
+    }
+  }
+
+  function applyManualLocation() {
+    const lat = Number(manualLat)
+    const lng = Number(manualLng)
+    if (manualLat.trim() === '' || manualLng.trim() === '' || Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setError('Enter a valid latitude (-90–90) and longitude (-180–180), or use “Closest to me”.')
+      return
+    }
+    setError('')
+    setOrigin({ lat, lng })
+    setManualOrigin(true)
+    setSort('nearest')
+  }
+
+  function clearOrigin() {
+    setOrigin(null)
+    setManualOrigin(false)
+    setManualLat('')
+    setManualLng('')
+    setSort('newest')
+    geoRequested.current = false // allow a fresh GPS request later
   }
 
   async function makeInvite() {
@@ -212,8 +246,71 @@ export default function GamePage({
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
           {sortOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <button type="button" onClick={locateMe}><MapPin size={14} /> Closest to me</button>
+        <button type="button" onClick={() => void locateMe()}><MapPin size={14} /> Closest to me</button>
       </section>
+      <div className="row manual-toggle-row">
+        <button
+          type="button"
+          className="btn-ghost small"
+          aria-expanded={manualOpen}
+          aria-controls="manual-location-panel"
+          onClick={() => setManualOpen((o) => !o)}
+        >
+          <MapPin size={13} /> Can't use GPS? Enter coordinates
+        </button>
+        {origin && manualOrigin && (
+          <span className="badge subtle">
+            Origin: {origin.lat.toFixed(4)}, {origin.lng.toFixed(4)}{' '}
+            <button type="button" className="linkish" onClick={clearOrigin} aria-label="Clear manual origin">
+              Clear
+            </button>
+          </span>
+        )}
+      </div>
+      {manualOpen && (
+        <form
+          id="manual-location-panel"
+          className="manual-location"
+          role="group"
+          aria-label="Manual coordinates"
+          onSubmit={(e) => {
+            e.preventDefault()
+            applyManualLocation()
+          }}
+        >
+          <p className="wide">
+            <strong>Set a starting point</strong>{' '}
+            <span className="muted small" id="manual-location-hint">
+              Latitude &amp; longitude (e.g. 37.7749, -122.4194) — sorts tasks nearest first
+            </span>
+          </p>
+          <label htmlFor="manual-lat">
+            Latitude
+            <input
+              id="manual-lat"
+              type="text"
+              inputMode="decimal"
+              placeholder="37.7749"
+              value={manualLat}
+              onChange={(e) => setManualLat(e.target.value)}
+              aria-describedby="manual-location-hint"
+            />
+          </label>
+          <label htmlFor="manual-lng">
+            Longitude
+            <input
+              id="manual-lng"
+              type="text"
+              inputMode="decimal"
+              placeholder="-122.4194"
+              value={manualLng}
+              onChange={(e) => setManualLng(e.target.value)}
+              aria-describedby="manual-location-hint"
+            />
+          </label>
+          <button type="submit">Sort by closest</button>
+        </form>
+      )}
 
       <div className="game-layout">
         <section className="task-list" aria-label="Tasks">
@@ -304,17 +401,21 @@ function TaskCard({
   onViewSubmission?: (s: Submission) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [localError, setLocalError] = useState('')
 
   async function upload(file: File) {
     setBusy(true)
+    setLocalError('')
     onError('')
     try {
       await api.submitPhoto(task.id, file, note || undefined)
+      setNote('')
       onChanged()
     } catch (e) {
-      onError(e instanceof ApiError ? e.message : 'Upload failed')
+      setLocalError(e instanceof ApiError ? e.message : 'Upload failed')
     } finally {
       setBusy(false)
     }
@@ -345,34 +446,75 @@ function TaskCard({
           {task.radius_meters ? ` · geofence ${formatDistance(task.radius_meters)}` : ''}
         </p>
       )}
-      <div className="row">
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) void upload(f)
-            e.target.value = ''
-          }}
-        />
-        {!isGM && (
-          <>
-            <input
-              className="note-input"
-              placeholder="Optional note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              aria-label="Submission note"
-            />
-            <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
-              <Camera size={14} /> {busy ? 'Uploading…' : task.completed ? 'Replace photo' : 'Upload photo'}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void upload(f)
+          e.target.value = ''
+        }}
+      />
+      {/* Opens the camera app directly on phones; the taken photo uploads automatically. */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void upload(f)
+          e.target.value = ''
+        }}
+      />
+      {!isGM && (
+        <div className="submission-controls" aria-busy={busy}>
+          <input
+            className="note-input"
+            placeholder="Optional note — applies to your photo"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            aria-label={`Note for ${task.title}`}
+          />
+          <div className="submission-actions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => cameraRef.current?.click()}
+              aria-label={`Take photo for ${task.title}`}
+            >
+              <Camera size={14} /> {busy ? 'Uploading…' : task.completed ? 'Retake photo' : 'Take photo'}
             </button>
-          </>
-        )}
-        {isGM && <button type="button" className="danger" onClick={removeTask}>Delete task</button>}
-      </div>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+              aria-label={`Upload photo for ${task.title}`}
+            >
+              <ImagePlus size={14} /> {busy ? 'Uploading…' : task.completed ? 'Replace photo' : 'Upload photo'}
+            </button>
+          </div>
+          {busy && (
+            <p className="muted small" role="status">
+              Uploading photo…
+            </p>
+          )}
+          {localError && (
+            <p className="error small" role="alert">
+              {localError}
+            </p>
+          )}
+        </div>
+      )}
+      {isGM && (
+        <div className="row">
+          <button type="button" className="danger" onClick={removeTask}>Delete task</button>
+        </div>
+      )}
       {/* Photos submitted for THIS task, linked to the task card. */}
       {taskSubmissions.length > 0 && (
         <div className="task-photos">
