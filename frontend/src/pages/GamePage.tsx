@@ -93,8 +93,8 @@ export default function GamePage({
         setManualOrigin(false)
       })
       .catch((e) => {
+        // Passive sort trigger: show the error but don't expand the panel.
         setError(e instanceof Error ? e.message : 'Could not get your location.')
-        setManualOpen(true)
       })
   }, [sort, origin])
 
@@ -121,6 +121,7 @@ export default function GamePage({
 
   const [manualLat, setManualLat] = useState('')
   const [manualLng, setManualLng] = useState('')
+  const manualLatRef = useRef<HTMLInputElement>(null)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualOrigin, setManualOrigin] = useState(false)
 
@@ -133,6 +134,7 @@ export default function GamePage({
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not get your location.')
       setManualOpen(true)
+      window.setTimeout(() => manualLatRef.current?.focus(), 50)
     }
   }
 
@@ -288,6 +290,7 @@ export default function GamePage({
             Latitude
             <input
               id="manual-lat"
+              ref={manualLatRef}
               type="text"
               inputMode="decimal"
               placeholder="37.7749"

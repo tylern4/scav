@@ -23,9 +23,12 @@ export interface GeoPoint {
 }
 
 /**
- * Current position with actionable errors. Geolocation only works in a
- * secure context (HTTPS or localhost) — on a phone served over plain
- * HTTP (e.g. a LAN IP) the browser blocks it, so say so explicitly.
+ * Current position with actionable errors. We always attempt the API —
+ * even on plain HTTP (common for LAN-IP testing) — because some Chromium
+ * setups allow insecure origins via flag:
+ * chrome://flags/#unsafely-treat-insecure-origin-as-secure. When the
+ * browser does block it, map that error to instructions instead of a
+ * generic "permission denied".
  */
 export function getMyLocation(): Promise<GeoPoint> {
   return new Promise((resolve, reject) => {
@@ -33,17 +36,17 @@ export function getMyLocation(): Promise<GeoPoint> {
       reject(new Error('Geolocation is not supported by this browser. Enter coordinates manually below.'))
       return
     }
-    if (!window.isSecureContext) {
-      reject(
-        new Error(
-          'Location needs a secure connection (HTTPS or localhost) — browsers block GPS on plain-HTTP pages. Open Scav via HTTPS, or enter coordinates manually below.',
-        ),
-      )
-      return
-    }
     navigator.geolocation.getCurrentPosition(
       (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
       (err) => {
+        if (!window.isSecureContext || /secure/i.test(err.message)) {
+          reject(
+            new Error(
+              'GPS is blocked on non-HTTPS pages. For HTTP testing in Chrome, add this origin at chrome://flags/#unsafely-treat-insecure-origin-as-secure (then relaunch). Otherwise use HTTPS/localhost, or enter coordinates below.',
+            ),
+          )
+          return
+        }
         const messages: Record<number, string> = {
           1: 'Location permission denied — allow location for this site in your browser settings, or enter coordinates manually below.',
           2: 'Position unavailable — your device could not determine its location. Try again, or enter coordinates manually below.',

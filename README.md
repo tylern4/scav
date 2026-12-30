@@ -74,6 +74,23 @@ S3_PUBLIC_URL=              # optional public/CDN base URL for photos
 With no `S3_BUCKET` set, the backend falls back to local-disk storage
 (`UPLOADS_DIR`), which is what the test suite uses.
 
+## Testing GPS on a phone over HTTP
+
+Browsers only expose geolocation in secure contexts (HTTPS or `localhost`),
+so opening the app at `http://<lan-ip>:8080` on a phone blocks GPS even
+though the app itself works fine over HTTP. For local testing you can:
+
+- **Chrome/Android (or desktop Chrome):** visit
+  `chrome://flags/#unsafely-treat-insecure-origin-as-secure`, add your exact
+  origin (e.g. `http://192.168.1.50:8080`), relaunch the browser, then use
+  **Closest to me** — the app always attempts GPS (including over HTTP) and
+  works when the origin is treated as secure.
+- **USB/localhost:** access via `http://localhost:8080` on the same machine
+  (or USB port-forwarding to the phone) — `localhost` is a secure context.
+- **No flags:** use the manual-coordinates fallback in the filter bar
+  ("Can't use GPS? Enter coordinates"), which sorts tasks nearest-first from
+  any lat/lng you type. It also auto-opens when GPS fails.
+
 ## Development
 
 Backend tests run against SQLite (no Postgres needed); production uses

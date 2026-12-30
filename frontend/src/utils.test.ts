@@ -29,6 +29,7 @@ describe('getMyLocation', () => {
   })
 
   it('reports permission-denied with an actionable message', async () => {
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true })
     Object.defineProperty(window.navigator, 'geolocation', {
       configurable: true,
       value: {
@@ -36,8 +37,19 @@ describe('getMyLocation', () => {
           err({ code: 1, message: 'denied' }),
       },
     })
-    // jsdom may report a non-secure context; only assert rejection either way.
-    await expect(getMyLocation()).rejects.toThrow(/permission denied|secure/i)
+    await expect(getMyLocation()).rejects.toThrow(/permission denied/i)
+  })
+
+  it('maps the browser secure-origin block to HTTP testing instructions', async () => {
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: false })
+    Object.defineProperty(window.navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (_ok: never, err: (e: { code: number; message: string }) => void) =>
+          err({ code: 1, message: 'Only secure origins are allowed' }),
+      },
+    })
+    await expect(getMyLocation()).rejects.toThrow(/chrome:\/\/flags|secure/i)
   })
 })
 
