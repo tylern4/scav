@@ -109,6 +109,7 @@ def test_submit_photo_extracts_exif_and_marks_complete(client, gm, game, hunter)
     sub = res.json()
     assert abs(sub["exif_latitude"] - 37.775) < 1e-6
     assert sub["distance_meters"] is not None and sub["distance_meters"] < 1
+    assert sub["within_geofence"] is True
     assert sub["exif_taken_at"] is not None
 
     listed = client.get(f"/api/games/{game['id']}/tasks?completed=true", headers=h_headers).json()
@@ -137,6 +138,22 @@ def test_submit_photo_without_exif_still_works(client, gm, game, hunter):
     assert res.status_code == 201, res.text
     assert res.json()["exif_latitude"] is None
     assert res.json()["distance_meters"] is None
+
+
+def test_submission_outside_geofence_flagged(client, gm, game, hunter):
+    task = _make_task(client, gm, game, radius_meters=100)
+    _, headers = hunter
+    # EXIF photo taken ~25 km from the task point, outside the 100 m circle.
+    res = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(lat=(38, 0, 0)), "image/jpeg")},
+    )
+    assert res.status_code == 201, res.text
+    sub = res.json()
+    assert sub["task_radius_meters"] == 100
+    assert sub["distance_meters"] > 1000
+    assert sub["within_geofence"] is False
 
 
 def test_resubmit_replaces_photo(client, gm, game, hunter):

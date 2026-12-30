@@ -47,6 +47,18 @@ export default function TaskMap({ tasks, origin, onSelect }: Props) {
     }
     for (const t of tasks) {
       if (t.latitude === null || t.longitude === null) continue
+      if (t.radius_meters && t.radius_meters > 0) {
+        L.circle([t.latitude, t.longitude], {
+          radius: t.radius_meters,
+          color: t.completed ? '#15803d' : '#2563eb',
+          weight: 1.5,
+          fillOpacity: 0.1,
+        })
+          .bindPopup(
+            `<strong>${escapeHtml(t.title)}</strong><br/>Completion area: within ${formatDistance(t.radius_meters)} of this point`,
+          )
+          .addTo(layer)
+      }
       const marker = L.marker([t.latitude, t.longitude])
         .bindPopup(
           `<strong>${escapeHtml(t.title)}</strong><br/>${escapeHtml(t.location_name ?? '')}<br/>` +

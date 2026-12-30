@@ -25,6 +25,10 @@ def _out(sub: Submission) -> SubmissionOut:
     out = SubmissionOut.model_validate(sub)
     out.user_name = sub.user.name if sub.user else None
     out.task_title = sub.task.title if sub.task else None
+    if sub.task is not None:
+        out.task_radius_meters = sub.task.radius_meters
+        if sub.task.radius_meters is not None and sub.distance_meters is not None:
+            out.within_geofence = sub.distance_meters <= sub.task.radius_meters
     public = storage.url(sub.photo_key)
     out.photo_url = public or f"/api/submissions/{sub.id}/photo"
     return out

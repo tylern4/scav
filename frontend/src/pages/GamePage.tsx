@@ -4,6 +4,7 @@ import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
 import PhotoThumb from '../components/PhotoThumb'
 import TaskMap from '../components/TaskMap'
+import TaskPicker from '../components/TaskPicker'
 import type { Game, LeaderboardEntry, Member, Submission, Task } from '../types'
 import { formatDateTime, formatDistance, parseTags } from '../utils'
 
@@ -245,6 +246,12 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
                     {s.exif_latitude !== null && s.exif_longitude !== null
                       ? <>📍 {s.exif_latitude.toFixed(5)}, {s.exif_longitude.toFixed(5)}{s.distance_meters !== null ? ` · ${formatDistance(s.distance_meters)} from task` : ''}</>
                       : <span className="muted">No EXIF location in photo</span>}
+                    {s.within_geofence === false && (
+                      <><br /><span className="badge" style={{ background: '#b45309' }}>outside completion circle ({formatDistance(s.task_radius_meters)})</span></>
+                    )}
+                    {s.within_geofence === true && (
+                      <><br /><span className="badge done">inside completion circle</span></>
+                    )}
                     {s.note && <><br />“{s.note}”</>}
                   </figcaption>
                 </figure>
@@ -371,7 +378,7 @@ function CreateTaskForm({
   const [lat, setLat] = useState('')
   const [lng, setLng] = useState('')
   const [points, setPoints] = useState('100')
-  const [radius, setRadius] = useState('')
+  const [radius, setRadius] = useState('100')
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -394,21 +401,11 @@ function CreateTaskForm({
       setLocationName('')
       setLat('')
       setLng('')
-      setRadius('')
+      setRadius('100')
       onCreated()
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Could not create task')
     }
-  }
-
-  function useMyLocation() {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => {
-        setLat(String(pos.coords.latitude))
-        setLng(String(pos.coords.longitude))
-      },
-      () => onError('Could not get your location.'),
-    )
   }
 
   return (
@@ -422,11 +419,37 @@ function CreateTaskForm({
         <label>Location name<input value={locationName} onChange={(e) => setLocationName(e.target.value)} /></label>
         <label>Latitude<input type="number" step="any" value={lat} onChange={(e) => setLat(e.target.value)} /></label>
         <label>Longitude<input type="number" step="any" value={lng} onChange={(e) => setLng(e.target.value)} /></label>
+        <div className="wide">
+          <span className="field-label">Task location (click the map to place the pin)</span>
+          <TaskPicker
+            latitude={lat === '' ? null : Number(lat)}
+            longitude={lng === '' ? null : Number(lng)}
+            radiusMeters={radius === '' ? null : Number(radius)}
+            onPick={(plat, plng) => {
+              setLat(String(plat))
+              setLng(String(plng))
+            }}
+          />
+        </div>
         <label>Points<input type="number" min={0} value={points} onChange={(e) => setPoints(e.target.value)} /></label>
-        <label>Geofence radius (m, optional)<input type="number" min={0} value={radius} onChange={(e) => setRadius(e.target.value)} /></label>
+        <label>
+          Completion circle radius (m)
+          <input type="number" min={0} value={radius} onChange={(e) => setRadius(e.target.value)} />
+        </label>
+        <label className="wide">
+          Circle size
+          <input
+            type="range"
+            min={10}
+            max={2000}
+            step={10}
+            value={radius === '' ? 100 : Math.min(2000, Math.max(10, Number(radius) || 10))}
+            onChange={(e) => setRadius(e.target.value)}
+            aria-label="Completion circle radius slider"
+          />
+        </label>
         <div className="row wide">
           <button type="submit">Add task</button>
-          <button type="button" onClick={useMyLocation}><MapPin size={14} /> Use my location</button>
         </div>
       </form>
     </section>

@@ -154,6 +154,8 @@ class SubmissionOut(BaseModel):
     exif_longitude: float | None
     exif_taken_at: datetime | None
     distance_meters: float | None
+    task_radius_meters: float | None = None
+    within_geofence: bool | None = None  # None when radius or EXIF distance unknown
     created_at: datetime | None
     updated_at: datetime | None = None
 

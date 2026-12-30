@@ -80,6 +80,8 @@ export interface Submission {
   exif_longitude: number | null
   exif_taken_at: string | null
   distance_meters: number | null
+  task_radius_meters: number | null
+  within_geofence: boolean | null
   created_at: string | null
   updated_at: string | null
 }
