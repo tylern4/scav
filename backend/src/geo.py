@@ -11,6 +11,19 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(a)))
 
 
+def should_auto_approve(distance_meters: float | None, radius_meters: float | None) -> bool:
+    """Auto-approve only when the photo is proven inside the completion circle.
+
+    No circle configured -> approve. Circle configured but the photo has no
+    EXIF location (distance unknown) -> do not approve; GM verifies manually.
+    """
+    if radius_meters is None:
+        return True
+    if distance_meters is None:
+        return False
+    return distance_meters <= radius_meters
+
+
 def dms_to_decimal(degrees, minutes, seconds, ref: str) -> float:
     """Convert an EXIF GPS degree/minute/second triple + N/S/E/W ref to decimal degrees."""
     value = float(degrees) + float(minutes) / 60 + float(seconds) / 3600

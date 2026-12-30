@@ -152,7 +152,7 @@ function Home({ onLogout }: { onLogout: () => void }) {
                   checked={autoApprove}
                   onChange={(e) => setAutoApprove(e.target.checked)}
                 />
-                Auto-approve points (off = GM verifies each photo first)
+                Auto-approve points (inside circle only; off = GM verifies each photo)
               </label>
               <button type="submit">Create game</button>
             </form>

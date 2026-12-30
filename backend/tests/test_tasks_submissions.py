@@ -162,6 +162,66 @@ def test_auto_approve_awards_points_immediately(client, gm, game, hunter):
     assert lb[0]["points"] == 150
 
 
+def test_auto_approve_requires_photo_inside_circle(client, gm, game, hunter):
+    gm_user, gm_headers = gm
+    _, h_headers = hunter
+    # Game defaults to auto-approve, but this photo is ~25 km from task.
+    task = _make_task(client, gm, game, points=150, radius_meters=100)
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(lat=(38, 0, 0)), "image/jpeg")},
+    ).json()
+    assert sub["within_geofence"] is False
+    assert sub["verified_at"] is None  # NOT auto-approved outside the circle
+    lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=gm_headers).json()
+    assert lb[0]["points"] == 0
+
+    # GM can still manually verify it, which awards the points.
+    res = client.post(f"/api/submissions/{sub['id']}/verify", headers=gm_headers)
+    assert res.status_code == 200 and res.json()["verified_at"] is not None
+    lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=gm_headers).json()
+    assert lb[0]["points"] == 150
+
+
+def test_auto_approve_no_exif_location_stays_pending(client, gm, game, hunter):
+    # Circle configured but photo carries no EXIF GPS: can't prove inside.
+    task = _make_task(client, gm, game, radius_meters=500)
+    _, h_headers = hunter
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("p.jpg", _plain_jpeg(), "image/jpeg")},
+    ).json()
+    assert sub["verified_at"] is None
+
+
+def test_auto_approve_without_circle_approves_anywhere(client, gm, game, hunter):
+    task = _make_task(client, gm, game, radius_meters=None)
+    _, h_headers = hunter
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(lat=(38, 0, 0)), "image/jpeg")},
+    ).json()
+    assert sub["verified_at"] is not None
+
+
+def test_enabling_auto_approve_skips_outside_circle(client, gm, game, hunter):
+    gm_user, gm_headers = gm
+    _, h_headers = hunter
+    client.patch(f"/api/games/{game['id']}", json={"auto_approve_points": False}, headers=gm_headers)
+    task = _make_task(client, gm, game, points=150, radius_meters=100)
+    client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(lat=(38, 0, 0)), "image/jpeg")},
+    )
+    client.patch(f"/api/games/{game['id']}", json={"auto_approve_points": True}, headers=gm_headers)
+    lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=gm_headers).json()
+    assert lb[0]["points"] == 0  # still pending: outside the circle
+
+
 def test_manual_approval_holds_points_until_verified(client, gm, game, hunter):
     gm_user, gm_headers = gm
     _, h_headers = hunter

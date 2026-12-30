@@ -11,7 +11,7 @@ from ..access import get_accessible_game
 from ..auth import get_current_user
 from ..database import get_db
 from ..exif_utils import decode_heic_to_jpeg, is_heic, parse_exif
-from ..geo import haversine_m
+from ..geo import haversine_m, should_auto_approve
 from ..models import Game, Submission, Task, User
 from ..schemas import SubmissionOut
 from ..storage import storage
@@ -86,7 +86,9 @@ async def submit_photo(
         distance = haversine_m(task.latitude, task.longitude, exif.latitude, exif.longitude)
 
     game = db.get(Game, task.game_id)
-    auto_approve = bool(game.auto_approve_points) if game is not None else True
+    auto_approve = (
+        bool(game.auto_approve_points) if game is not None else True
+    ) and should_auto_approve(distance, task.radius_meters)
     approved_at = datetime.now(timezone.utc) if auto_approve else None
     approved_by = game.gm_id if (auto_approve and game is not None) else None
 

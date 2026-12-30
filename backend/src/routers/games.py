@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..access import get_accessible_game, get_owned_game, hash_token, is_member
 from ..auth import get_current_user, get_gm_user
 from ..database import get_db
+from ..geo import should_auto_approve
 from ..models import Game, GameMembership, Role, Submission, Task, User, new_signup_token
 from ..schemas import (
     GameCreate,
@@ -101,7 +102,8 @@ def update_game(
     for field, value in data.items():
         setattr(game, field, value)
     if data.get("auto_approve_points") is True:
-        # Switching to auto-approve approves every pending submission.
+        # Switching to auto-approve approves pending submissions that are
+        # inside their task's completion circle (or have no circle).
         now = datetime.now(timezone.utc)
         pending = db.scalars(
             select(Submission).where(
@@ -109,8 +111,10 @@ def update_game(
             )
         ).all()
         for sub in pending:
-            sub.verified_at = now
-            sub.verified_by = gm.id
+            radius = sub.task.radius_meters if sub.task else None
+            if should_auto_approve(sub.distance_meters, radius):
+                sub.verified_at = now
+                sub.verified_by = gm.id
     db.commit()
     db.refresh(game)
     return _game_out(db, game, gm)

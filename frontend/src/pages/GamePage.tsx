@@ -196,7 +196,7 @@ export default function GamePage({
         </div>
         {isGM && (
           <div className="row">
-            <label className="row check-label" title="On: uploads earn points immediately. Off: the GM must verify each photo (click it on the task) before points count.">
+            <label className="row check-label" title="On: photos inside the completion circle earn points immediately (outside/no-EXIF photos need GM verification). Off: the GM must verify each photo (click it on the task) before points count.">
               <input
                 type="checkbox"
                 checked={game.auto_approve_points}
