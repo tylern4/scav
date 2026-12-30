@@ -1,0 +1,69 @@
+import { useEffect, useRef } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import type { Task } from '../types'
+import { formatDistance } from '../utils'
+
+interface Props {
+  tasks: Task[]
+  origin: { lat: number; lng: number } | null
+  onSelect?: (task: Task) => void
+}
+
+export default function TaskMap({ tasks, origin, onSelect }: Props) {
+  const elRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<L.Map | null>(null)
+  const layerRef = useRef<L.LayerGroup | null>(null)
+  const onSelectRef = useRef(onSelect)
+  onSelectRef.current = onSelect
+
+  useEffect(() => {
+    if (!elRef.current || mapRef.current) return
+    const center: [number, number] = origin ? [origin.lat, origin.lng] : [37.7749, -122.4194]
+    const map = L.map(elRef.current).setView(center, origin ? 13 : 12)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map)
+    layerRef.current = L.layerGroup().addTo(map)
+    mapRef.current = map
+    return () => {
+      map.remove()
+      mapRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current
+    const layer = layerRef.current
+    if (!map || !layer) return
+    layer.clearLayers()
+    const bounds: L.LatLngExpression[] = []
+    if (origin) {
+      L.circleMarker([origin.lat, origin.lng], { radius: 8, color: '#2563eb' })
+        .bindPopup('You are here')
+        .addTo(layer)
+      bounds.push([origin.lat, origin.lng])
+    }
+    for (const t of tasks) {
+      if (t.latitude === null || t.longitude === null) continue
+      const marker = L.marker([t.latitude, t.longitude])
+        .bindPopup(
+          `<strong>${escapeHtml(t.title)}</strong><br/>${escapeHtml(t.location_name ?? '')}<br/>` +
+            `${t.points} pts${t.completed ? ' · completed ✓' : ''}` +
+            (t.distance_meters !== null ? `<br/>${formatDistance(t.distance_meters)} away` : ''),
+        )
+        .addTo(layer)
+      marker.on('click', () => onSelectRef.current?.(t))
+      bounds.push([t.latitude, t.longitude])
+    }
+    if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(0.15))
+    else if (bounds.length === 1) map.setView(bounds[0], 14)
+  }, [tasks, origin])
+
+  return <div ref={elRef} className="task-map" data-testid="task-map" />
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+}

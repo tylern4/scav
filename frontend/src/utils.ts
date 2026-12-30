@@ -1,0 +1,52 @@
+export function formatDistance(m: number | null | undefined): string {
+  if (m === null || m === undefined) return '—'
+  if (m < 1000) return `${Math.round(m)} m`
+  return `${(m / 1000).toFixed(1)} km`
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
+}
+
+export function parseTags(input: string): string[] {
+  return input
+    .split(',')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+export interface GeoPoint {
+  lat: number
+  lng: number
+}
+
+export function haversineMeters(a: GeoPoint, b: GeoPoint): number {
+  const R = 6_371_000
+  const toRad = (x: number) => (x * Math.PI) / 180
+  const dPhi = toRad(b.lat - a.lat)
+  const dLmb = toRad(b.lng - a.lng)
+  const h =
+    Math.sin(dPhi / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLmb / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/** Sort copy of tasks nearest-first; tasks without coordinates go last. */
+export function sortByDistance<T extends { latitude: number | null; longitude: number | null }>(
+  tasks: T[],
+  origin: GeoPoint,
+): T[] {
+  return [...tasks].sort((x, y) => {
+    const dx =
+      x.latitude !== null && x.longitude !== null
+        ? haversineMeters(origin, { lat: x.latitude, lng: x.longitude })
+        : Number.POSITIVE_INFINITY
+    const dy =
+      y.latitude !== null && y.longitude !== null
+        ? haversineMeters(origin, { lat: y.latitude, lng: y.longitude })
+        : Number.POSITIVE_INFINITY
+    return dx - dy
+  })
+}

@@ -1,0 +1,434 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Camera, Copy, MapPin, Trophy } from 'lucide-react'
+import { api, ApiError } from '../api'
+import { useAuth } from '../auth'
+import PhotoThumb from '../components/PhotoThumb'
+import TaskMap from '../components/TaskMap'
+import type { Game, LeaderboardEntry, Member, Submission, Task } from '../types'
+import { formatDateTime, formatDistance, parseTags } from '../utils'
+
+const sortOptions = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'nearest', label: 'Closest to me' },
+  { value: 'points', label: 'Most points' },
+  { value: 'title', label: 'Title A–Z' },
+]
+
+export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: () => void }) {
+  const { user } = useAuth()
+  const isGM = game.is_owner && user?.role === 'gm'
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [submissions, setSubmissions] = useState<Submission[]>([])
+  const [members, setMembers] = useState<Member[]>([])
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [tag, setTag] = useState('')
+  const [completedFilter, setCompletedFilter] = useState('')
+  const [sort, setSort] = useState('newest')
+  const [origin, setOrigin] = useState<{ lat: number; lng: number } | null>(null)
+  const [error, setError] = useState('')
+  const [inviteUrl, setInviteUrl] = useState('')
+  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
+  const geoRequested = useRef(false)
+
+  const loadTasks = useCallback(async () => {
+    try {
+      const data = await api.listTasks(game.id, {
+        search: search || undefined,
+        category: category || undefined,
+        tag: tag || undefined,
+        completed: completedFilter === '' ? undefined : completedFilter === 'done',
+        sort,
+        lat: origin?.lat,
+        lng: origin?.lng,
+      })
+      setTasks(data)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load tasks')
+    }
+  }, [game.id, search, category, tag, completedFilter, sort, origin])
+
+  const loadExtras = useCallback(async () => {
+    try {
+      const [subs, mem, lb] = await Promise.all([
+        api.listSubmissions(game.id),
+        api.listMembers(game.id),
+        api.leaderboard(game.id),
+      ])
+      setSubmissions(subs)
+      setMembers(mem)
+      setLeaderboard(lb)
+    } catch {
+      /* extras are non-fatal */
+    }
+  }, [game.id])
+
+  useEffect(() => {
+    void loadTasks()
+  }, [loadTasks])
+
+  useEffect(() => {
+    void loadExtras()
+  }, [loadExtras, tasks.length])
+
+  // If sorting by nearest without a position yet, ask for geolocation once.
+  useEffect(() => {
+    if (sort !== 'nearest' || origin || geoRequested.current) return
+    geoRequested.current = true
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => setError('Location unavailable — enter coordinates nearby or sort by something else.'),
+    )
+  }, [sort, origin])
+
+  const categories = useMemo(
+    () => [...new Set(tasks.map((t) => t.category))].sort(),
+    [tasks],
+  )
+  const allTags = useMemo(
+    () => [...new Set(tasks.flatMap((t) => t.tags))].sort(),
+    [tasks],
+  )
+  const myPoints = useMemo(
+    () => tasks.filter((t) => t.completed).reduce((s, t) => s + t.points, 0),
+    [tasks],
+  )
+  const mySubmissionByTask = useMemo(() => {
+    const m = new Map<number, Submission>()
+    for (const s of submissions) if (s.user_id === user?.id) m.set(s.task_id, s)
+    return m
+  }, [submissions, user?.id])
+
+  function locateMe() {
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => {
+        setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+        setSort('nearest')
+      },
+      () => setError('Could not get your location.'),
+    )
+  }
+
+  async function makeInvite() {
+    try {
+      const inv = await api.createInvite(game.id)
+      setInviteUrl(`${window.location.origin}${inv.signup_path}`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not create invite')
+    }
+  }
+
+  async function removeGame() {
+    if (!window.confirm(`Delete "${game.title}" and all its tasks/submissions?`)) return
+    await api.deleteGame(game.id)
+    onDeleted()
+  }
+
+  return (
+    <div className="game-page">
+      <header className="game-header">
+        <div>
+          <h2>{game.title}</h2>
+          {game.description && <p className="muted">{game.description}</p>}
+          <p className="muted small">
+            {game.task_count} tasks · {game.member_count} hunters
+            {!isGM && <> · you completed {game.completed_count} ({myPoints} pts)</>}
+          </p>
+        </div>
+        {isGM && (
+          <div className="row">
+            <button type="button" onClick={makeInvite}>🔗 Signup link</button>
+            <button type="button" className="danger" onClick={removeGame}>Delete game</button>
+          </div>
+        )}
+      </header>
+
+      {inviteUrl && (
+        <div className="invite-box" role="status">
+          <span>Share this link with hunters:</span>
+          <code>{inviteUrl}</code>
+          <button type="button" onClick={() => navigator.clipboard?.writeText(inviteUrl)}>
+            <Copy size={14} /> Copy
+          </button>
+          <span className="muted small">Creating a new link invalidates the old one.</span>
+        </div>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <section className="filters" aria-label="Task filters">
+        <input
+          placeholder="Search tasks, places, tags…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search tasks"
+        />
+        <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+          <option value="">All categories</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag">
+          <option value="">All tags</option>
+          {allTags.map((t) => <option key={t} value={t}>#{t}</option>)}
+        </select>
+        <select value={completedFilter} onChange={(e) => setCompletedFilter(e.target.value)} aria-label="Completion">
+          <option value="">All tasks</option>
+          <option value="done">Completed</option>
+          <option value="todo">Not completed</option>
+        </select>
+        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+          {sortOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <button type="button" onClick={locateMe}><MapPin size={14} /> Closest to me</button>
+      </section>
+
+      <div className="game-layout">
+        <section className="task-list" aria-label="Tasks">
+          {tasks.length === 0 && <p className="muted">No tasks match. {isGM ? 'Create one with the form →' : ''}</p>}
+          {tasks.map((t) => (
+            <TaskCard
+              key={t.id}
+              task={t}
+              highlighted={selectedTaskId === t.id}
+              isGM={isGM}
+              mySubmission={mySubmissionByTask.get(t.id)}
+              onChanged={() => {
+                void loadTasks()
+                void loadExtras()
+              }}
+              onError={setError}
+            />
+          ))}
+        </section>
+        <aside className="map-side">
+          <TaskMap tasks={tasks} origin={origin} onSelect={(t) => setSelectedTaskId(t.id)} />
+          <p className="muted small">Map shows the filtered tasks. Click a pin for details.</p>
+        </aside>
+      </div>
+
+      {isGM && <CreateTaskForm gameId={game.id} onCreated={() => { void loadTasks(); void loadExtras() }} onError={setError} />}
+
+      <section>
+        <h3><Trophy size={16} /> Leaderboard</h3>
+        {leaderboard.length === 0 ? <p className="muted">No hunters yet — share the signup link.</p> : (
+          <table className="table">
+            <thead><tr><th>#</th><th>Hunter</th><th>Team</th><th>Completed</th><th>Points</th></tr></thead>
+            <tbody>
+              {leaderboard.map((e, i) => (
+                <tr key={e.user_id}><td>{i + 1}</td><td>{e.name}</td><td>{e.team_name ?? '—'}</td><td>{e.completed_count}</td><td>{e.points}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      {isGM && (
+        <>
+          <section>
+            <h3>Members ({members.length})</h3>
+            <ul className="plain-list">
+              {members.map((m) => (
+                <li key={m.user_id}>{m.name} ({m.email}){m.team_name ? ` · ${m.team_name}` : ''} — {m.completed_count} done, {m.points} pts</li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3>Submissions ({submissions.length})</h3>
+            {submissions.length === 0 && <p className="muted">No photo submissions yet.</p>}
+            <div className="gallery">
+              {submissions.map((s) => (
+                <figure key={s.id} className="gallery-item">
+                  <PhotoThumb submission={s} />
+                  <figcaption>
+                    <strong>{s.task_title}</strong> by {s.user_name} · {formatDateTime(s.exif_taken_at ?? s.created_at)}
+                    <br />
+                    {s.exif_latitude !== null && s.exif_longitude !== null
+                      ? <>📍 {s.exif_latitude.toFixed(5)}, {s.exif_longitude.toFixed(5)}{s.distance_meters !== null ? ` · ${formatDistance(s.distance_meters)} from task` : ''}</>
+                      : <span className="muted">No EXIF location in photo</span>}
+                    {s.note && <><br />“{s.note}”</>}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  )
+}
+
+function TaskCard({
+  task,
+  highlighted,
+  isGM,
+  mySubmission,
+  onChanged,
+  onError,
+}: {
+  task: Task
+  highlighted: boolean
+  isGM: boolean
+  mySubmission?: Submission
+  onChanged: () => void
+  onError: (msg: string) => void
+}) {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function upload(file: File) {
+    setBusy(true)
+    onError('')
+    try {
+      await api.submitPhoto(task.id, file, note || undefined)
+      onChanged()
+    } catch (e) {
+      onError(e instanceof ApiError ? e.message : 'Upload failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeTask() {
+    if (!window.confirm(`Delete task "${task.title}"?`)) return
+    await api.deleteTask(task.id)
+    onChanged()
+  }
+
+  return (
+    <article className={`task-card${highlighted ? ' highlighted' : ''}`}>
+      <div className="row between">
+        <h3>{task.title} {task.completed && <span className="badge done">completed ✓</span>}</h3>
+        <span className="badge">{task.points} pts</span>
+      </div>
+      {task.description && <p>{task.description}</p>}
+      <p className="muted small">
+        <span className="badge subtle">{task.category}</span>{' '}
+        {task.tags.map((t) => <span key={t} className="badge subtle">#{t}</span>)}
+      </p>
+      {(task.location_name || task.latitude !== null) && (
+        <p className="muted small">
+          📍 {task.location_name ?? ''}{' '}
+          {task.latitude !== null && task.longitude !== null ? `(${task.latitude.toFixed(5)}, ${task.longitude.toFixed(5)})` : ''}
+          {task.distance_meters !== null ? ` · ${formatDistance(task.distance_meters)} away` : ''}
+          {task.radius_meters ? ` · geofence ${formatDistance(task.radius_meters)}` : ''}
+        </p>
+      )}
+      <div className="row">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) void upload(f)
+            e.target.value = ''
+          }}
+        />
+        {!isGM && (
+          <>
+            <input
+              className="note-input"
+              placeholder="Optional note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              aria-label="Submission note"
+            />
+            <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
+              <Camera size={14} /> {busy ? 'Uploading…' : task.completed ? 'Replace photo' : 'Upload photo'}
+            </button>
+          </>
+        )}
+        {isGM && <button type="button" className="danger" onClick={removeTask}>Delete task</button>}
+      </div>
+      {mySubmission && (
+        <p className="muted small">
+          Your photo: {formatDateTime(mySubmission.exif_taken_at ?? mySubmission.created_at)}
+          {mySubmission.exif_latitude !== null
+            ? ` · 📍 ${mySubmission.exif_latitude.toFixed(5)}, ${mySubmission.exif_longitude?.toFixed(5)} (${formatDistance(mySubmission.distance_meters)} from task)`
+            : ' · no EXIF location'}
+        </p>
+      )}
+    </article>
+  )
+}
+
+function CreateTaskForm({
+  gameId,
+  onCreated,
+  onError,
+}: {
+  gameId: number
+  onCreated: () => void
+  onError: (msg: string) => void
+}) {
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [category, setCategory] = useState('general')
+  const [tags, setTags] = useState('')
+  const [locationName, setLocationName] = useState('')
+  const [lat, setLat] = useState('')
+  const [lng, setLng] = useState('')
+  const [points, setPoints] = useState('100')
+  const [radius, setRadius] = useState('')
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    onError('')
+    try {
+      await api.createTask(gameId, {
+        title,
+        description: description || null,
+        category,
+        tags: parseTags(tags),
+        location_name: locationName || null,
+        latitude: lat === '' ? null : Number(lat),
+        longitude: lng === '' ? null : Number(lng),
+        points: Number(points) || 0,
+        radius_meters: radius === '' ? null : Number(radius),
+      })
+      setTitle('')
+      setDescription('')
+      setTags('')
+      setLocationName('')
+      setLat('')
+      setLng('')
+      setRadius('')
+      onCreated()
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Could not create task')
+    }
+  }
+
+  function useMyLocation() {
+    navigator.geolocation?.getCurrentPosition(
+      (pos) => {
+        setLat(String(pos.coords.latitude))
+        setLng(String(pos.coords.longitude))
+      },
+      () => onError('Could not get your location.'),
+    )
+  }
+
+  return (
+    <section className="create-task">
+      <h3>Create task</h3>
+      <form onSubmit={onSubmit} className="form-grid">
+        <label>Title<input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label>Category<input value={category} onChange={(e) => setCategory(e.target.value)} /></label>
+        <label className="wide">Description<textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></label>
+        <label>Tags (comma separated)<input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="park, statue" /></label>
+        <label>Location name<input value={locationName} onChange={(e) => setLocationName(e.target.value)} /></label>
+        <label>Latitude<input type="number" step="any" value={lat} onChange={(e) => setLat(e.target.value)} /></label>
+        <label>Longitude<input type="number" step="any" value={lng} onChange={(e) => setLng(e.target.value)} /></label>
+        <label>Points<input type="number" min={0} value={points} onChange={(e) => setPoints(e.target.value)} /></label>
+        <label>Geofence radius (m, optional)<input type="number" min={0} value={radius} onChange={(e) => setRadius(e.target.value)} /></label>
+        <div className="row wide">
+          <button type="submit">Add task</button>
+          <button type="button" onClick={useMyLocation}><MapPin size={14} /> Use my location</button>
+        </div>
+      </form>
+    </section>
+  )
+}
