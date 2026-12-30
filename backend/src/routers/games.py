@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -53,6 +54,7 @@ def create_game(
         signup_token_hash=hash_token(new_signup_token()),
         starts_at=payload.starts_at,
         ends_at=payload.ends_at,
+        auto_approve_points=payload.auto_approve_points,
     )
     db.add(game)
     db.commit()
@@ -95,8 +97,20 @@ def update_game(
     gm: Annotated[User, Depends(get_gm_user)],
 ):
     game = get_owned_game(db, game_id, gm)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    data = payload.model_dump(exclude_unset=True)
+    for field, value in data.items():
         setattr(game, field, value)
+    if data.get("auto_approve_points") is True:
+        # Switching to auto-approve approves every pending submission.
+        now = datetime.now(timezone.utc)
+        pending = db.scalars(
+            select(Submission).where(
+                Submission.game_id == game.id, Submission.verified_at.is_(None)
+            )
+        ).all()
+        for sub in pending:
+            sub.verified_at = now
+            sub.verified_by = gm.id
     db.commit()
     db.refresh(game)
     return _game_out(db, game, gm)
@@ -148,7 +162,10 @@ def list_members(
                 Submission.game_id == game_id, Submission.user_id == member.id
             )
         ).all()
-        points = sum((s.task.points if s.task else 0) for s in subs)
+        # Points only count once approved (auto-approve or GM verification).
+        points = sum(
+            (s.task.points if s.task else 0) for s in subs if s.verified_at is not None
+        )
         out.append(
             MemberOut(
                 user_id=member.id,
@@ -188,7 +205,11 @@ def leaderboard(
                 name=member.name,
                 team_name=membership.team_name,
                 completed_count=len(subs),
-                points=sum((s.task.points if s.task else 0) for s in subs),
+                points=sum(
+                    (s.task.points if s.task else 0)
+                    for s in subs
+                    if s.verified_at is not None
+                ),
             )
         )
     return sorted(entries, key=lambda e: (-e.points, -e.completed_count, e.name))

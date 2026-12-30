@@ -42,6 +42,7 @@ function Home({ onLogout }: { onLogout: () => void }) {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [autoApprove, setAutoApprove] = useState(true)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -62,7 +63,7 @@ function Home({ onLogout }: { onLogout: () => void }) {
     e.preventDefault()
     setError('')
     try {
-      const g = await api.createGame({ title, description: description || null })
+      const g = await api.createGame({ title, description: description || null, auto_approve_points: autoApprove })
       setTitle('')
       setDescription('')
       setSelectedId(g.id)
@@ -125,6 +126,14 @@ function Home({ onLogout }: { onLogout: () => void }) {
               <h3>New game</h3>
               <label>Title<input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
               <label>Description<textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+              <label className="row check-label">
+                <input
+                  type="checkbox"
+                  checked={autoApprove}
+                  onChange={(e) => setAutoApprove(e.target.checked)}
+                />
+                Auto-approve points (off = GM verifies each photo first)
+              </label>
               <button type="submit">Create game</button>
             </form>
           )}
@@ -139,6 +148,7 @@ function Home({ onLogout }: { onLogout: () => void }) {
                 setSelectedId(null)
                 void load()
               }}
+              onGameChanged={() => void load()}
             />
           ) : (
             <p className="muted">Select or create a game to get started.</p>

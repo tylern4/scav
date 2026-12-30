@@ -51,6 +51,7 @@ class GameCreate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
+    auto_approve_points: bool = True
 
 
 class GameUpdate(BaseModel):
@@ -58,6 +59,7 @@ class GameUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
+    auto_approve_points: bool | None = None
 
 
 class GameOut(BaseModel):
@@ -69,6 +71,7 @@ class GameOut(BaseModel):
     gm_id: int
     starts_at: datetime | None
     ends_at: datetime | None
+    auto_approve_points: bool = True
     created_at: datetime | None
     is_owner: bool = False
     task_count: int = 0
@@ -158,6 +161,8 @@ class SubmissionOut(BaseModel):
     within_geofence: bool | None = None  # None when radius or EXIF distance unknown
     created_at: datetime | None
     updated_at: datetime | None = None
+    verified_at: datetime | None = None
+    verified_by: int | None = None
 
 
 class LeaderboardEntry(BaseModel):

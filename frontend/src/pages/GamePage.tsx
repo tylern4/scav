@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Camera, Copy, MapPin, Trophy } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth'
+import PhotoLightbox from '../components/PhotoLightbox'
 import PhotoThumb from '../components/PhotoThumb'
 import TaskMap from '../components/TaskMap'
 import TaskPicker from '../components/TaskPicker'
@@ -15,7 +16,15 @@ const sortOptions = [
   { value: 'title', label: 'Title A–Z' },
 ]
 
-export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: () => void }) {
+export default function GamePage({
+  game,
+  onDeleted,
+  onGameChanged,
+}: {
+  game: Game
+  onDeleted: () => void
+  onGameChanged?: () => void
+}) {
   const { user } = useAuth()
   const isGM = game.is_owner && user?.role === 'gm'
   const [tasks, setTasks] = useState<Task[]>([])
@@ -31,6 +40,7 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
   const [error, setError] = useState('')
   const [inviteUrl, setInviteUrl] = useState('')
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null)
+  const [viewing, setViewing] = useState<Submission | null>(null)
   const geoRequested = useRef(false)
 
   const loadTasks = useCallback(async () => {
@@ -91,10 +101,13 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
     () => [...new Set(tasks.flatMap((t) => t.tags))].sort(),
     [tasks],
   )
-  const myPoints = useMemo(
-    () => tasks.filter((t) => t.completed).reduce((s, t) => s + t.points, 0),
-    [tasks],
-  )
+  // Points count only once approved (auto-approve or GM-verified).
+  const myPoints = useMemo(() => {
+    const pointsByTask = new Map(tasks.map((t) => [t.id, t.points]))
+    return submissions
+      .filter((s) => s.user_id === user?.id && s.verified_at)
+      .reduce((sum, s) => sum + (pointsByTask.get(s.task_id) ?? 0), 0)
+  }, [tasks, submissions, user?.id])
   const mySubmissionByTask = useMemo(() => {
     const m = new Map<number, Submission>()
     for (const s of submissions) if (s.user_id === user?.id) m.set(s.task_id, s)
@@ -135,10 +148,29 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
           <p className="muted small">
             {game.task_count} tasks · {game.member_count} hunters
             {!isGM && <> · you completed {game.completed_count} ({myPoints} pts)</>}
+            {!game.auto_approve_points && <> · points are awarded after GM verification</>}
           </p>
         </div>
         {isGM && (
           <div className="row">
+            <label className="row check-label" title="On: uploads earn points immediately. Off: the GM must verify each photo (click it on the task) before points count.">
+              <input
+                type="checkbox"
+                checked={game.auto_approve_points}
+                onChange={async (e) => {
+                  setError('')
+                  try {
+                    await api.updateGame(game.id, { auto_approve_points: e.target.checked })
+                    onGameChanged?.()
+                    void loadExtras()
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Could not update setting')
+                    onGameChanged?.()
+                  }
+                }}
+              />
+              Auto-approve points
+            </label>
             <button type="button" onClick={makeInvite}>🔗 Signup link</button>
             <button type="button" className="danger" onClick={removeGame}>Delete game</button>
           </div>
@@ -193,11 +225,13 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
               highlighted={selectedTaskId === t.id}
               isGM={isGM}
               mySubmission={mySubmissionByTask.get(t.id)}
+              taskSubmissions={submissions.filter((s) => s.task_id === t.id)}
               onChanged={() => {
                 void loadTasks()
                 void loadExtras()
               }}
               onError={setError}
+              onViewSubmission={setViewing}
             />
           ))}
         </section>
@@ -233,33 +267,19 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
               ))}
             </ul>
           </section>
-          <section>
-            <h3>Submissions ({submissions.length})</h3>
-            {submissions.length === 0 && <p className="empty-state">No photo submissions yet.</p>}
-            <div className="gallery">
-              {submissions.map((s) => (
-                <figure key={s.id} className="gallery-item">
-                  <PhotoThumb submission={s} />
-                  <figcaption>
-                    <strong>{s.task_title}</strong> by {s.user_name} · {formatDateTime(s.exif_taken_at ?? s.created_at)}
-                    <br />
-                    {s.exif_latitude !== null && s.exif_longitude !== null
-                      ? <>📍 {s.exif_latitude.toFixed(5)}, {s.exif_longitude.toFixed(5)}{s.distance_meters !== null ? ` · ${formatDistance(s.distance_meters)} from task` : ''}</>
-                      : <span className="muted">No EXIF location in photo</span>}
-                    {s.within_geofence === false && (
-                      <><br /><span className="badge warn">outside completion circle ({formatDistance(s.task_radius_meters)})</span></>
-                    )}
-                    {s.within_geofence === true && (
-                      <><br /><span className="badge done">inside completion circle</span></>
-                    )}
-                    {s.note && <><br />“{s.note}”</>}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          </section>
         </>
       )}
+
+      <PhotoLightbox
+        submission={viewing}
+        canVerify={isGM}
+        onClose={() => setViewing(null)}
+        onChanged={(updated) => {
+          setViewing(updated)
+          void loadExtras()
+          void loadTasks()
+        }}
+      />
     </div>
   )
 }
@@ -269,15 +289,19 @@ function TaskCard({
   highlighted,
   isGM,
   mySubmission,
+  taskSubmissions,
   onChanged,
   onError,
+  onViewSubmission,
 }: {
   task: Task
   highlighted: boolean
   isGM: boolean
   mySubmission?: Submission
+  taskSubmissions: Submission[]
   onChanged: () => void
   onError: (msg: string) => void
+  onViewSubmission?: (s: Submission) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [note, setNote] = useState('')
@@ -349,13 +373,38 @@ function TaskCard({
         )}
         {isGM && <button type="button" className="danger" onClick={removeTask}>Delete task</button>}
       </div>
-      {mySubmission && (
-        <p className="muted small">
-          Your photo: {formatDateTime(mySubmission.exif_taken_at ?? mySubmission.created_at)}
-          {mySubmission.exif_latitude !== null
-            ? ` · 📍 ${mySubmission.exif_latitude.toFixed(5)}, ${mySubmission.exif_longitude?.toFixed(5)} (${formatDistance(mySubmission.distance_meters)} from task)`
-            : ' · no EXIF location'}
-        </p>
+      {/* Photos submitted for THIS task, linked to the task card. */}
+      {taskSubmissions.length > 0 && (
+        <div className="task-photos">
+          <p className="muted small">
+            {isGM
+              ? `Submissions for this task (${taskSubmissions.length}) — click a photo to verify`
+              : 'Your photo for this task — click to enlarge'}
+          </p>
+          <div className="task-thumbs">
+            {taskSubmissions.map((s) => (
+              <div key={s.id} className="task-thumb">
+                <PhotoThumb
+                  submission={s}
+                  alt={`Photo submitted for ${task.title}`}
+                  onClick={onViewSubmission ? () => onViewSubmission(s) : undefined}
+                />
+                <span className="muted small task-thumb-label">
+                  {isGM ? `${s.user_name ?? 'Hunter'} · ` : ''}
+                  {s.verified_at ? <span className="badge done">verified ✓</span> : 'awaiting verification'}
+                </span>
+              </div>
+            ))}
+          </div>
+          {mySubmission && !isGM && (
+            <p className="muted small">
+              Taken {formatDateTime(mySubmission.exif_taken_at ?? mySubmission.created_at)}
+              {mySubmission.exif_latitude !== null
+                ? ` · 📍 ${mySubmission.exif_latitude.toFixed(5)}, ${mySubmission.exif_longitude?.toFixed(5)} (${formatDistance(mySubmission.distance_meters)} from task)`
+                : ' · no EXIF location'}
+            </p>
+          )}
+        </div>
       )}
     </article>
   )

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -11,7 +12,7 @@ from ..auth import get_current_user
 from ..database import get_db
 from ..exif_utils import parse_exif
 from ..geo import haversine_m
-from ..models import Submission, Task, User
+from ..models import Game, Submission, Task, User
 from ..schemas import SubmissionOut
 from ..storage import storage
 
@@ -79,6 +80,11 @@ async def submit_photo(
     ):
         distance = haversine_m(task.latitude, task.longitude, exif.latitude, exif.longitude)
 
+    game = db.get(Game, task.game_id)
+    auto_approve = bool(game.auto_approve_points) if game is not None else True
+    approved_at = datetime.now(timezone.utc) if auto_approve else None
+    approved_by = game.gm_id if (auto_approve and game is not None) else None
+
     sub = db.scalar(
         select(Submission).where(Submission.task_id == task.id, Submission.user_id == user.id)
     )
@@ -92,6 +98,9 @@ async def submit_photo(
         sub.exif_longitude = exif.longitude
         sub.exif_taken_at = exif.taken_at
         sub.distance_meters = distance
+        # A replaced photo needs re-verification unless points auto-approve.
+        sub.verified_at = approved_at
+        sub.verified_by = approved_by
         db.commit()
         db.refresh(sub)
         if old_key != key:
@@ -109,6 +118,8 @@ async def submit_photo(
             exif_longitude=exif.longitude,
             exif_taken_at=exif.taken_at,
             distance_meters=distance,
+            verified_at=approved_at,
+            verified_by=approved_by,
         )
         db.add(sub)
         db.commit()
@@ -166,6 +177,49 @@ def get_photo(
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Photo file not found")
     return Response(content=data, media_type=sub.content_type)
+
+
+@router.post("/submissions/{submission_id}/verify", response_model=SubmissionOut)
+def verify_submission(
+    submission_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+):
+    """Game master marks a submission in their game as verified."""
+    sub = db.get(Submission, submission_id)
+    if sub is None:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    game = get_accessible_game(db, sub.game_id, user)
+    if game.gm_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the game master may verify submissions"
+        )
+    sub.verified_at = datetime.now(timezone.utc)
+    sub.verified_by = user.id
+    db.commit()
+    db.refresh(sub)
+    return _out(sub)
+
+
+@router.delete("/submissions/{submission_id}/verify", response_model=SubmissionOut)
+def unverify_submission(
+    submission_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+):
+    sub = db.get(Submission, submission_id)
+    if sub is None:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    game = get_accessible_game(db, sub.game_id, user)
+    if game.gm_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the game master may verify submissions"
+        )
+    sub.verified_at = None
+    sub.verified_by = None
+    db.commit()
+    db.refresh(sub)
+    return _out(sub)
 
 
 @router.delete("/submissions/{submission_id}", status_code=status.HTTP_204_NO_CONTENT)

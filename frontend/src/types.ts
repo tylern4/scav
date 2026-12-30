@@ -15,6 +15,7 @@ export interface Game {
   gm_id: number
   starts_at: string | null
   ends_at: string | null
+  auto_approve_points: boolean
   created_at: string | null
   is_owner: boolean
   task_count: number
@@ -82,6 +83,8 @@ export interface Submission {
   distance_meters: number | null
   task_radius_meters: number | null
   within_geofence: boolean | null
+  verified_at: string | null
+  verified_by: number | null
   created_at: string | null
   updated_at: string | null
 }

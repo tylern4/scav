@@ -87,8 +87,10 @@ export const api = {
   inviteInfo: (token: string) => request<InviteInfo>(`/auth/invite/${encodeURIComponent(token)}`),
 
   listGames: () => request<Game[]>('/games'),
-  createGame: (data: { title: string; description?: string | null }) =>
+  createGame: (data: { title: string; description?: string | null; auto_approve_points?: boolean }) =>
     request<Game>('/games', { method: 'POST', body: JSON.stringify(data) }),
+  updateGame: (id: number, data: { auto_approve_points?: boolean; title?: string }) =>
+    request<Game>(`/games/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteGame: (id: number) => request<void>(`/games/${id}`, { method: 'DELETE' }),
   createInvite: (gameId: number) =>
     request<Invite>(`/games/${gameId}/invite`, { method: 'POST' }),
@@ -118,6 +120,8 @@ export const api = {
   listSubmissions: (gameId: number) => request<Submission[]>(`/games/${gameId}/submissions`),
   mySubmissions: (gameId: number) => request<Submission[]>(`/submissions/mine?game_id=${gameId}`),
   deleteSubmission: (id: number) => request<void>(`/submissions/${id}`, { method: 'DELETE' }),
+  verifySubmission: (id: number, verified: boolean) =>
+    request<Submission>(`/submissions/${id}/verify`, { method: verified ? 'POST' : 'DELETE' }),
 
   /** Fetch a photo from the API (auth required) as an object URL for <img>. */
   async photoObjectUrl(submission: Submission): Promise<string> {

@@ -2,7 +2,16 @@ import enum
 import secrets
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import JSON
 
@@ -35,7 +44,7 @@ class User(Base):
         back_populates="user", passive_deletes=True
     )
     submissions: Mapped[list["Submission"]] = relationship(
-        back_populates="user", passive_deletes=True
+        back_populates="user", passive_deletes=True, foreign_keys="Submission.user_id"
     )
 
 
@@ -60,6 +69,11 @@ class Game(Base):
     )
     ends_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # True: photo submissions earn points immediately. False: points stay
+    # pending until the GM verifies the submission.
+    auto_approve_points: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="1", nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -153,6 +167,13 @@ class Submission(Base):
     )
     # Distance from the task location to the EXIF location, when both exist.
     distance_meters: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Set when the GM has verified this submission.
+    verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    verified_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -161,4 +182,5 @@ class Submission(Base):
     )
 
     task: Mapped[Task] = relationship(back_populates="submissions")
-    user: Mapped[User] = relationship(back_populates="submissions")
+    user: Mapped[User] = relationship(back_populates="submissions", foreign_keys=[user_id])
+    verifier: Mapped[User | None] = relationship(foreign_keys=[verified_by])

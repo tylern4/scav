@@ -111,6 +111,8 @@ input[type='range'] { accent-color: var(--accent); padding: 0; }
 label { display: block; font-size: 0.9rem; margin-bottom: 0.25rem; }
 label input, label textarea, label select { margin-top: 0.25rem; }
 .field-label { display: block; font-size: 0.9rem; margin-bottom: 0.4rem; }
+.check-label { margin-bottom: 0; font-size: 0.9rem; cursor: pointer; }
+.check-label input[type='checkbox'] { width: auto; margin: 0; accent-color: var(--accent); }
 
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
@@ -247,6 +249,40 @@ a { color: var(--accent-ink); }
   background: var(--hover); color: var(--muted); font-size: 0.85rem;
   display: grid; place-items: center;
 }
+
+/* --- Photo lightbox / verification view --- */
+.photo-thumb-btn {
+  display: block; width: 100%; padding: 0; border: none; background: transparent;
+}
+.photo-thumb-btn:hover { background: transparent; }
+.photo-thumb.clickable { cursor: zoom-in; }
+.photo-thumb-btn.clickable .photo-thumb { transition: outline-color 0.12s ease; }
+.photo-thumb-btn.clickable:hover .photo-thumb { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.my-photo-btn { width: 140px; flex: none; }
+.my-photo-btn .photo-thumb { aspect-ratio: 4 / 3; }
+
+.task-photos { border-top: 1px solid var(--border); padding-top: 0.6rem; display: grid; gap: 0.45rem; }
+.task-photos p { margin: 0; }
+.task-thumbs { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+.task-thumb { width: 132px; display: grid; gap: 0.25rem; }
+.task-thumb-label { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+
+.lightbox-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0, 0, 0, 0.65);
+  display: grid; place-items: center; padding: 1rem;
+}
+.lightbox {
+  margin: 0; width: min(920px, 95vw); max-height: 92vh; overflow: auto;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  padding: 1rem;
+}
+.lightbox h3 { margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.lightbox-photo { display: grid; place-items: center; margin: 0.75rem 0; }
+.lightbox-photo img { max-width: 100%; max-height: 68vh; object-fit: contain; border-radius: var(--radius); }
+.lightbox-photo .photo-thumb { max-height: 68vh; }
+.lightbox-meta p { margin: 0.3rem 0; }
 
 .empty-state {
   margin: 1rem 0; padding: 1.5rem 1rem; text-align: center;

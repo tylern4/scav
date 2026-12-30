@@ -140,6 +140,71 @@ def test_submit_photo_without_exif_still_works(client, gm, game, hunter):
     assert res.json()["distance_meters"] is None
 
 
+def test_auto_approve_awards_points_immediately(client, gm, game, hunter):
+    # Default game setting is auto-approve: verified/points right away.
+    task = _make_task(client, gm, game, points=150)
+    _, h_headers = hunter
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(), "image/jpeg")},
+    ).json()
+    assert sub["verified_at"] is not None
+    lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=h_headers).json()
+    assert lb[0]["points"] == 150
+
+
+def test_manual_approval_holds_points_until_verified(client, gm, game, hunter):
+    gm_user, gm_headers = gm
+    _, h_headers = hunter
+    # GM turns auto-approve off: points are held until verification.
+    res = client.patch(
+        f"/api/games/{game['id']}", json={"auto_approve_points": False}, headers=gm_headers
+    )
+    assert res.status_code == 200 and res.json()["auto_approve_points"] is False
+
+    task = _make_task(client, gm, game, points=150)
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(), "image/jpeg")},
+    ).json()
+    assert sub["verified_at"] is None
+    lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=gm_headers).json()
+    assert lb[0]["completed_count"] == 1 and lb[0]["points"] == 0
+
+    # Turning auto-approve back on approves the pending submission.
+    client.patch(f"/api/games/{game['id']}", json={"auto_approve_points": True}, headers=gm_headers)
+    lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=gm_headers).json()
+    assert lb[0]["points"] == 150
+
+
+def test_gm_verifies_submission(client, gm, game, hunter):
+    gm_user, gm_headers = gm
+    # Manual approval mode so the submission starts unverified.
+    client.patch(f"/api/games/{game['id']}", json={"auto_approve_points": False}, headers=gm_headers)
+    task = _make_task(client, gm, game)
+    _, h_headers = hunter
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("s.jpg", _jpeg_with_exif(), "image/jpeg")},
+    ).json()
+    assert sub["verified_at"] is None
+
+    # Hunters cannot verify, even their own submission.
+    assert client.post(f"/api/submissions/{sub['id']}/verify", headers=h_headers).status_code == 403
+
+    res = client.post(f"/api/submissions/{sub['id']}/verify", headers=gm_headers)
+    assert res.status_code == 200, res.text
+    assert res.json()["verified_at"] is not None
+    assert res.json()["verified_by"] == gm_user["id"]
+
+    res = client.delete(f"/api/submissions/{sub['id']}/verify", headers=gm_headers)
+    assert res.status_code == 200
+    assert res.json()["verified_at"] is None
+
+
 def test_submission_outside_geofence_flagged(client, gm, game, hunter):
     task = _make_task(client, gm, game, radius_meters=100)
     _, headers = hunter
