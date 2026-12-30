@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { api } from './api'
 import { useAuth } from './auth'
 import GamePage from './pages/GamePage'
+import { useTheme } from './theme'
 import Join from './pages/Join'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -35,6 +36,7 @@ export default function App() {
 
 function Home({ onLogout }: { onLogout: () => void }) {
   const { user } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const [games, setGames] = useState<Game[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -76,13 +78,18 @@ function Home({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <div>
+        <div className="brand">
           <h1>🗺️ Scav</h1>
           <p className="muted small">
             {user?.name} · {isGM ? 'Game Master' : 'Hunter'}
           </p>
         </div>
-        <button type="button" onClick={() => { onLogout(); navigate('/login') }}>Log out</button>
+        <div className="topbar-actions">
+          <button type="button" className="btn-ghost icon-btn" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">
+            {theme === 'dark' ? '☀️' : '🌙'}
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => { onLogout(); navigate('/login') }}>Log out</button>
+        </div>
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}

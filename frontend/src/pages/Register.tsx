@@ -51,7 +51,7 @@ export default function Register() {
           <input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} autoComplete="off" />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
+        <button type="submit" className="btn-block" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
       </form>
       <p>
         Already have an account? <Link to="/login">Sign in</Link>

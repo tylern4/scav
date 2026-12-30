@@ -26,7 +26,7 @@ export default function PhotoThumb({ submission, alt }: { submission: Submission
     }
   }, [submission])
 
-  if (error) return <div className="photo-thumb photo-error">photo unavailable</div>
-  if (!url) return <div className="photo-thumb">loading photo…</div>
+  if (error) return <div className="photo-thumb photo-error muted small">photo unavailable</div>
+  if (!url) return <div className="photo-thumb muted small">loading photo…</div>
   return <img className="photo-thumb" src={url} alt={alt ?? submission.task_title ?? 'submission photo'} />
 }

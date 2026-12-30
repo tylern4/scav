@@ -71,7 +71,7 @@ export default function Join() {
               <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             </label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button type="submit" disabled={busy || !gameTitle}>{busy ? 'Joining…' : 'Create account & join'}</button>
+            <button type="submit" className="btn-block" disabled={busy || !gameTitle}>{busy ? 'Joining…' : 'Create account & join'}</button>
           </form>
         </>
       )}

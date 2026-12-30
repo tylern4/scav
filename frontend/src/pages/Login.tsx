@@ -38,7 +38,7 @@ export default function Login() {
           <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button type="submit" className="btn-block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
       <p>
         New game master? <Link to="/register">Create account</Link>

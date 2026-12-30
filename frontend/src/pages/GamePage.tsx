@@ -185,7 +185,7 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
 
       <div className="game-layout">
         <section className="task-list" aria-label="Tasks">
-          {tasks.length === 0 && <p className="muted">No tasks match. {isGM ? 'Create one with the form →' : ''}</p>}
+          {tasks.length === 0 && <p className="empty-state">No tasks match. {isGM ? 'Create one with the form below.' : 'Try a different search or filter.'}</p>}
           {tasks.map((t) => (
             <TaskCard
               key={t.id}
@@ -211,7 +211,7 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
 
       <section>
         <h3><Trophy size={16} /> Leaderboard</h3>
-        {leaderboard.length === 0 ? <p className="muted">No hunters yet — share the signup link.</p> : (
+        {leaderboard.length === 0 ? <p className="empty-state">No hunters yet — share the signup link.</p> : (
           <table className="table">
             <thead><tr><th>#</th><th>Hunter</th><th>Team</th><th>Completed</th><th>Points</th></tr></thead>
             <tbody>
@@ -235,7 +235,7 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
           </section>
           <section>
             <h3>Submissions ({submissions.length})</h3>
-            {submissions.length === 0 && <p className="muted">No photo submissions yet.</p>}
+            {submissions.length === 0 && <p className="empty-state">No photo submissions yet.</p>}
             <div className="gallery">
               {submissions.map((s) => (
                 <figure key={s.id} className="gallery-item">
@@ -247,7 +247,7 @@ export default function GamePage({ game, onDeleted }: { game: Game; onDeleted: (
                       ? <>📍 {s.exif_latitude.toFixed(5)}, {s.exif_longitude.toFixed(5)}{s.distance_meters !== null ? ` · ${formatDistance(s.distance_meters)} from task` : ''}</>
                       : <span className="muted">No EXIF location in photo</span>}
                     {s.within_geofence === false && (
-                      <><br /><span className="badge" style={{ background: '#b45309' }}>outside completion circle ({formatDistance(s.task_radius_meters)})</span></>
+                      <><br /><span className="badge warn">outside completion circle ({formatDistance(s.task_radius_meters)})</span></>
                     )}
                     {s.within_geofence === true && (
                       <><br /><span className="badge done">inside completion circle</span></>
