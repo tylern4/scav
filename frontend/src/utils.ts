@@ -10,6 +10,22 @@ export function formatDateTime(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString()
 }
 
+/**
+ * Where a photo sits relative to a task's completion circle:
+ * edge distance = |distance from task point − radius|.
+ */
+export function circleRelation(
+  distanceMeters: number | null | undefined,
+  radiusMeters: number | null | undefined,
+): { inside: boolean; edgeDistanceMeters: number } | null {
+  if (distanceMeters === null || distanceMeters === undefined) return null
+  if (radiusMeters === null || radiusMeters === undefined) return null
+  return {
+    inside: distanceMeters <= radiusMeters,
+    edgeDistanceMeters: Math.abs(distanceMeters - radiusMeters),
+  }
+}
+
 export function parseTags(input: string): string[] {
   return input
     .split(',')

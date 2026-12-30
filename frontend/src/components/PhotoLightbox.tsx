@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { BadgeCheck, X } from 'lucide-react'
 import { api } from '../api'
 import type { Submission } from '../types'
-import { formatDateTime, formatDistance } from '../utils'
+import { circleRelation, formatDateTime, formatDistance } from '../utils'
 import { usePhotoObjectUrl } from './PhotoThumb'
 
 interface Props {
@@ -99,12 +99,21 @@ export default function PhotoLightbox({ submission, canVerify, onClose, onChange
             )}
           </p>
           <p className="row">
-            {current.within_geofence === true && <span className="badge done">inside completion circle</span>}
-            {current.within_geofence === false && (
-              <span className="badge warn">
-                outside completion circle ({formatDistance(current.task_radius_meters)})
-              </span>
-            )}
+            {(() => {
+              const rel = circleRelation(current.distance_meters, current.task_radius_meters)
+              if (!rel) return null
+              return rel.inside ? (
+                <span className="badge done">
+                  inside circle by {formatDistance(rel.edgeDistanceMeters)} (radius{' '}
+                  {formatDistance(current.task_radius_meters)})
+                </span>
+              ) : (
+                <span className="badge warn">
+                  outside circle by {formatDistance(rel.edgeDistanceMeters)} (radius{' '}
+                  {formatDistance(current.task_radius_meters)})
+                </span>
+              )
+            })()}
             {current.verified_at && (
               <span className="muted small">Verified {formatDateTime(current.verified_at)}</span>
             )}

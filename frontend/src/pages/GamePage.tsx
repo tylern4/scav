@@ -336,8 +336,16 @@ export default function GamePage({
           ))}
         </section>
         <aside className="map-side">
-          <TaskMap tasks={tasks} origin={origin} onSelect={(t) => setSelectedTaskId(t.id)} />
-          <p className="muted small">Map shows the filtered tasks. Click a pin for details.</p>
+          <TaskMap
+            tasks={tasks}
+            submissions={submissions}
+            origin={origin}
+            onSelect={(t) => setSelectedTaskId(t.id)}
+          />
+          <p className="muted small">
+            Map shows the filtered tasks — 📷 marks where submitted photos were taken (EXIF), dashed-linked
+            to their task. Click a pin for details.
+          </p>
         </aside>
       </div>
 

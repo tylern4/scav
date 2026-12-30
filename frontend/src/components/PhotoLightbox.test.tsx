@@ -45,7 +45,7 @@ describe('PhotoLightbox', () => {
 
     expect(screen.getByText('Find the statue')).toBeInTheDocument()
     expect(await screen.findByAltText('Find the statue')).toHaveAttribute('src', 'https://example.com/photo.jpg')
-    expect(screen.getByText(/inside completion circle/)).toBeInTheDocument()
+    expect(screen.getByText(/inside circle by/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /mark verified/i }))
 

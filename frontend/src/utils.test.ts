@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDistance, getMyLocation, haversineMeters, parseTags, sortByDistance } from './utils'
+import { circleRelation, formatDistance, getMyLocation, haversineMeters, parseTags, sortByDistance } from './utils'
 
 describe('formatDistance', () => {
   it('formats metres and kilometres', () => {
@@ -50,6 +50,15 @@ describe('getMyLocation', () => {
       },
     })
     await expect(getMyLocation()).rejects.toThrow(/chrome:\/\/flags|secure/i)
+  })
+})
+
+describe('circleRelation', () => {
+  it('reports inside/outside edge distance', () => {
+    expect(circleRelation(80, 100)).toEqual({ inside: true, edgeDistanceMeters: 20 })
+    expect(circleRelation(145, 100)).toEqual({ inside: false, edgeDistanceMeters: 45 })
+    expect(circleRelation(null, 100)).toBeNull()
+    expect(circleRelation(50, null)).toBeNull()
   })
 })
 

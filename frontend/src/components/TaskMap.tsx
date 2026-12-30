@@ -1,19 +1,20 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import type { Task } from '../types'
-import { formatDistance } from '../utils'
+import type { Submission, Task } from '../types'
+import { circleRelation, formatDateTime, formatDistance } from '../utils'
 import { ensureLeafletIcon } from './leafletIcon'
 
 ensureLeafletIcon()
 
 interface Props {
   tasks: Task[]
+  submissions?: Submission[]
   origin: { lat: number; lng: number } | null
   onSelect?: (task: Task) => void
 }
 
-export default function TaskMap({ tasks, origin, onSelect }: Props) {
+export default function TaskMap({ tasks, submissions = [], origin, onSelect }: Props) {
   const elRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const layerRef = useRef<L.LayerGroup | null>(null)
@@ -72,9 +73,50 @@ export default function TaskMap({ tasks, origin, onSelect }: Props) {
       marker.on('click', () => onSelectRef.current?.(t))
       bounds.push([t.latitude, t.longitude])
     }
+    // Photo points: where each submitted photo was actually taken (EXIF),
+    // dashed-linked to its task, with distance to the completion circle.
+    const taskById = new Map(tasks.map((t) => [t.id, t]))
+    for (const s of submissions) {
+      if (s.exif_latitude === null || s.exif_longitude === null) continue
+      const task = taskById.get(s.task_id)
+      const photoPos: L.LatLngExpression = [s.exif_latitude, s.exif_longitude]
+      if (task && task.latitude !== null && task.longitude !== null) {
+        L.polyline([[task.latitude, task.longitude], photoPos], {
+          color: '#b45309',
+          weight: 1.5,
+          dashArray: '4 6',
+        }).addTo(layer)
+      }
+      const rel = circleRelation(s.distance_meters, s.task_radius_meters)
+      const photoMarker = L.marker(photoPos, {
+        icon: L.divIcon({
+          className: 'photo-pin',
+          html: '<span aria-hidden="true">📷</span>',
+          iconSize: [26, 26],
+          iconAnchor: [13, 13],
+        }),
+      })
+        .bindPopup(
+          `<strong>📷 ${escapeHtml(s.task_title ?? task?.title ?? 'Photo')}</strong><br/>` +
+            `${escapeHtml(s.user_name ?? 'Hunter')}${s.verified_at ? ' · verified ✓' : ''}<br/>` +
+            `Taken: ${escapeHtml(formatDateTime(s.exif_taken_at ?? s.created_at))}<br/>` +
+            (s.distance_meters !== null
+              ? `From task point: ${formatDistance(s.distance_meters)}`
+              : 'Distance from task unknown') +
+            (rel
+              ? `<br/>Circle: ${rel.inside ? 'inside' : 'outside'} by ${formatDistance(rel.edgeDistanceMeters)} (radius ${formatDistance(s.task_radius_meters)})`
+              : s.task_radius_meters
+                ? `<br/>Circle radius: ${formatDistance(s.task_radius_meters)}`
+                : '') +
+            (s.note ? `<br/>“${escapeHtml(s.note)}”` : ''),
+        )
+        .addTo(layer)
+      if (task) photoMarker.on('click', () => onSelectRef.current?.(task))
+      bounds.push(photoPos)
+    }
     if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(0.15))
     else if (bounds.length === 1) map.setView(bounds[0], 14)
-  }, [tasks, origin])
+  }, [tasks, submissions, origin])
 
   return <div ref={elRef} className="task-map" data-testid="task-map" />
 }
