@@ -3,6 +3,9 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Task } from '../types'
 import { formatDistance } from '../utils'
+import { ensureLeafletIcon } from './leafletIcon'
+
+ensureLeafletIcon()
 
 interface Props {
   tasks: Task[]
