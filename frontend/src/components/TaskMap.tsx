@@ -42,9 +42,13 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
     const layer = layerRef.current
     if (!map || !layer) return
     layer.clearLayers()
+    const css = getComputedStyle(document.documentElement)
+    const accent = css.getPropertyValue('--accent').trim() || '#2563eb'
+    const success = css.getPropertyValue('--success').trim() || '#15803d'
+    const warn = css.getPropertyValue('--warn').trim() || '#b45309'
     const bounds: L.LatLngExpression[] = []
     if (origin) {
-      L.circleMarker([origin.lat, origin.lng], { radius: 8, color: '#2563eb' })
+      L.circleMarker([origin.lat, origin.lng], { radius: 8, color: accent })
         .bindPopup('You are here')
         .addTo(layer)
       bounds.push([origin.lat, origin.lng])
@@ -54,7 +58,7 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
       if (t.radius_meters && t.radius_meters > 0) {
         L.circle([t.latitude, t.longitude], {
           radius: t.radius_meters,
-          color: t.completed ? '#15803d' : '#2563eb',
+          color: t.completed ? success : accent,
           weight: 1.5,
           fillOpacity: 0.1,
         })
@@ -76,35 +80,61 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
     // Photo points: where each submitted photo was actually taken (EXIF),
     // dashed-linked to its task, with distance to the completion circle.
     const taskById = new Map(tasks.map((t) => [t.id, t]))
+    const subsByTask = new Map<number, Submission[]>()
+    for (const s of submissions) {
+      const arr = subsByTask.get(s.task_id) ?? []
+      arr.push(s)
+      subsByTask.set(s.task_id, arr)
+    }
     for (const s of submissions) {
       if (s.exif_latitude === null || s.exif_longitude === null) continue
       const task = taskById.get(s.task_id)
       const photoPos: L.LatLngExpression = [s.exif_latitude, s.exif_longitude]
+      // Deterministic small offset when several photos cluster at one task,
+      // so pins stay separable (rendering only; popup shows real distances).
+      let renderPos = photoPos
+      const siblings = subsByTask.get(s.task_id) ?? []
+      if (task && siblings.length > 1 && s.distance_meters !== null && s.distance_meters < 15) {
+        const idx = siblings.findIndex((x) => x.id === s.id)
+        const ang = (idx * 137.5 * Math.PI) / 180
+        const r = 8
+        renderPos = [
+          s.exif_latitude + (r * Math.sin(ang)) / 111320,
+          s.exif_longitude + (r * Math.cos(ang)) / (111320 * Math.cos((s.exif_latitude * Math.PI) / 180)),
+        ]
+      }
       if (task && task.latitude !== null && task.longitude !== null) {
-        L.polyline([[task.latitude, task.longitude], photoPos], {
-          color: '#b45309',
+        L.polyline([[task.latitude, task.longitude], renderPos], {
+          color: warn,
           weight: 1.5,
           dashArray: '4 6',
+          interactive: false,
         }).addTo(layer)
       }
       const rel = circleRelation(s.distance_meters, s.task_radius_meters)
-      const photoMarker = L.marker(photoPos, {
+      const photoMarker = L.marker(renderPos, {
+        zIndexOffset: 500,
         icon: L.divIcon({
-          className: 'photo-pin',
+          className: `photo-pin${s.verified_at ? ' photo-pin-verified' : ''}`,
           html: '<span aria-hidden="true">📷</span>',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
+          iconSize: [32, 32],
+          iconAnchor: [-6, 30],
         }),
       })
         .bindPopup(
           `<strong>📷 ${escapeHtml(s.task_title ?? task?.title ?? 'Photo')}</strong><br/>` +
-            `${escapeHtml(s.user_name ?? 'Hunter')}${s.verified_at ? ' · verified ✓' : ''}<br/>` +
-            `Taken: ${escapeHtml(formatDateTime(s.exif_taken_at ?? s.created_at))}<br/>` +
+            `${escapeHtml(s.user_name ?? 'Hunter')}` +
+            (s.verified_at
+              ? ' · <span style="color:var(--success);font-weight:700">verified ✓</span>'
+              : ' · awaiting verification') +
+            `<br/>${s.exif_taken_at ? 'Taken' : 'Submitted'}: ${escapeHtml(formatDateTime(s.exif_taken_at ?? s.created_at))}<br/>` +
             (s.distance_meters !== null
               ? `From task point: ${formatDistance(s.distance_meters)}`
               : 'Distance from task unknown') +
             (rel
-              ? `<br/>Circle: ${rel.inside ? 'inside' : 'outside'} by ${formatDistance(rel.edgeDistanceMeters)} (radius ${formatDistance(s.task_radius_meters)})`
+              ? rel.edgeDistanceMeters === 0
+                ? `<br/><span style="color:var(--success);font-weight:700">On the completion circle edge (radius ${formatDistance(s.task_radius_meters)})</span>`
+                : `<br/><span style="color:${rel.inside ? 'var(--success)' : 'var(--warn)'};font-weight:700">${rel.inside ? 'Inside' : 'Outside'} completion circle — ${formatDistance(rel.edgeDistanceMeters)} ${rel.inside ? 'inside' : 'outside'} (radius ${formatDistance(s.task_radius_meters)})</span>`
               : s.task_radius_meters
                 ? `<br/>Circle radius: ${formatDistance(s.task_radius_meters)}`
                 : '') +

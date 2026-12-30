@@ -113,6 +113,12 @@ export default function GamePage({
       .filter((s) => s.user_id === user?.id && s.verified_at)
       .reduce((sum, s) => sum + (pointsByTask.get(s.task_id) ?? 0), 0)
   }, [tasks, submissions, user?.id])
+  // Map photo pins: GM sees everyone's, hunters only their own (the API
+  // already scopes hunters; filter again here as a guard).
+  const mapSubmissions = useMemo(
+    () => (isGM ? submissions : submissions.filter((s) => s.user_id === user?.id)),
+    [isGM, submissions, user?.id],
+  )
   const mySubmissionByTask = useMemo(() => {
     const m = new Map<number, Submission>()
     for (const s of submissions) if (s.user_id === user?.id) m.set(s.task_id, s)
@@ -338,9 +344,12 @@ export default function GamePage({
         <aside className="map-side">
           <TaskMap
             tasks={tasks}
-            submissions={submissions}
+            submissions={mapSubmissions}
             origin={origin}
-            onSelect={(t) => setSelectedTaskId(t.id)}
+            onSelect={(t) => {
+              setSelectedTaskId(t.id)
+              document.getElementById(`task-${t.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+            }}
           />
           <p className="muted small">
             Map shows the filtered tasks — 📷 marks where submitted photos were taken (EXIF), dashed-linked
@@ -439,7 +448,7 @@ function TaskCard({
   }
 
   return (
-    <article className={`task-card${highlighted ? ' highlighted' : ''}`}>
+    <article id={`task-${task.id}`} className={`task-card${highlighted ? ' highlighted' : ''}`}>
       <div className="row between">
         <h3>{task.title} {task.completed && <span className="badge done">completed ✓</span>}</h3>
         <span className="badge">{task.points} pts</span>
