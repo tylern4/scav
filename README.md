@@ -199,9 +199,10 @@ cd frontend && npm ci && npm test && npm run build
 ## iOS app (Capacitor)
 
 The iOS app is a Capacitor shell (`frontend/ios/App`) around the same web
-frontend, talking to the same backend API. Building/running it requires a
-Mac with Xcode (the project was generated on Linux, so CocoaPods/`pod
-install` and signing happen on first sync/open there).
+frontend, talking to the same backend API. It uses Capacitor 9 (Swift
+Package Manager, no CocoaPods) and requires **Node 24** for the Capacitor
+CLI. Building/running it requires a Mac with Xcode for signing/device
+runs (CI builds it on a macOS runner — see below).
 
 ```sh
 cd frontend

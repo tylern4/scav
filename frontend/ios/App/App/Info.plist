@@ -22,10 +22,19 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>NSCameraUsageDescription</key>
+	<string>Scav uses the camera to take photos proving scavenger hunt task completions.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Scav accesses your photo library so you can upload photos proving task completions.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Scav uses your location to sort tasks by closest to you and to show where task photos were taken.</string>
+</dict>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
-	<key>UIMainStoryboardFile</key>
-	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>armv7</string>
@@ -45,11 +54,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
-	<string>Scav uses the camera to take photos proving scavenger hunt task completions.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Scav accesses your photo library so you can upload photos proving task completions.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Scav uses your location to sort tasks by closest to you and to show where task photos were taken.</string>
 </dict>
 </plist>
