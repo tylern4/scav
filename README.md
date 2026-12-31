@@ -110,6 +110,58 @@ restricted key). Apple tokens are signed by the backend (ES256, ~25 min
 expiry) from the `.p8` key — keep that key server-side only; it never
 reaches the browser. MapQuest/OSM share the Leaflet implementation.
 
+### Getting a MapQuest key
+
+1. Go to <https://developer.mapquest.com> and sign up / sign in.
+2. Verify your email address, then open **My Keys** (developer dashboard).
+3. Create a new key (you may need to create an "app" first, depending on
+   the current dashboard layout) and copy the API key.
+4. Put it in `.env`: `MAP_PROVIDER=mapquest`, `MAPQUEST_API_KEY=<key>`.
+   MapQuest's free tier is generous for a hobby/self-hosted app; watch the
+   usage shown in the dashboard.
+
+### Getting a Google Maps key
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com) and
+   create (or select) a project.
+2. **Billing must be enabled** on the project (add a billing account under
+   **Billing**) — the Maps JavaScript API requires it, even within the
+   free-usage allowance. Set a budget alert so you can't be surprised.
+3. **APIs & Services → Library**: search for **Maps JavaScript API** and
+   click **Enable**.
+4. **APIs & Services → Credentials → Create credentials → API key**.
+5. Restrict the key (strongly recommended — it ships to browsers):
+   - **API restrictions:** restrict to *Maps JavaScript API* only.
+   - **Application restrictions:** *Websites*, then add your referrers,
+     e.g. `localhost:8080/*`, `localhost/*`, and your real domain
+     (`your-domain/*`) if you serve Scav from one.
+6. Put it in `.env`: `MAP_PROVIDER=google`,
+   `GOOGLE_MAPS_API_KEY=<key>`, then restart the backend
+   (`docker compose up -d backend`) and hard-refresh the page.
+
+### Getting an Apple Maps (MapKit JS) key
+
+Apple requires a paid **Apple Developer Program** membership for MapKit keys.
+
+1. At <https://developer.apple.com>, sign in with your developer account.
+2. **Certificates, Identifiers & Profiles → Keys → +** to create a key.
+   Enable **MapKit JS**, give it a name, and save.
+3. Download the **`.p8` private key file** — Apple only lets you download
+   it once; store it somewhere safe (it never leaves your server).
+4. Note your **Key ID** (shown in the key's details) and your **Team ID**
+   (top-right of the developer portal under your name / Membership page).
+5. Encode the private key as one line of base64 for `.env` (Linux/macOS):
+   `python3 -c "import base64,sys;print(base64.b64encode(open(sys.argv[1],'rb').read()).decode())" AuthKey_XXXXXXX.p8`
+6. Fill in `.env`:
+   `MAP_PROVIDER=apple`, `APPLE_MAPKIT_KEY_ID=<key id>`,
+   `APPLE_MAPKIT_TEAM_ID=<team id>`,
+   `APPLE_MAPKIT_PRIVATE_KEY=<base64 from step 5>` — then restart the
+   backend. The backend signs a fresh token per request
+   (`GET /api/config/maps`); the `.p8` key itself is never sent to browsers.
+
+If any provider is misconfigured (missing key/token), the app silently
+falls back to OpenStreetMap tiles so the maps always render.
+
 ## Development
 
 Backend tests run against SQLite (no Postgres needed); production uses
