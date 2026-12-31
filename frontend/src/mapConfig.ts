@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { API_BASE } from './api'
 
 export type MapProvider = 'osm' | 'mapquest' | 'google' | 'apple'
 
@@ -38,7 +39,7 @@ let cached: Promise<MapConfig> | null = null
 
 export function loadMapConfig(): Promise<MapConfig> {
   if (!cached) {
-    cached = fetch('/api/config/maps')
+    cached = fetch(`${API_BASE}/api/config/maps`)
       .then((res) => (res.ok ? res.json() : null))
       .then(resolveMapConfig)
       .catch(() => FALLBACK)

@@ -12,6 +12,14 @@ import type {
 
 const TOKEN_KEY = 'scav_token'
 
+/**
+ * API base URL. Empty (default) keeps same-origin relative `/api` for the
+ * web deployment (nginx-proxied). The iOS Capacitor build sets
+ * VITE_API_BASE=https://your-backend-host when bundling the web assets
+ * into the app, since there is no same-origin nginx proxy there.
+ */
+export const API_BASE: string = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
 }
@@ -38,7 +46,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
-  const res = await fetch(`/api${path}`, { ...options, headers })
+  const res = await fetch(`${API_BASE}/api${path}`, { ...options, headers })
   if (res.status === 401 && !path.startsWith('/auth/login')) {
     clearToken()
     if (window.location.pathname !== '/login') window.location.assign('/login')
@@ -129,7 +137,7 @@ export const api = {
       return submission.photo_url
     }
     const token = getToken()
-    const res = await fetch(submission.photo_url, {
+    const res = await fetch(`${API_BASE}${submission.photo_url}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
     if (!res.ok) throw new ApiError(res.status, 'Could not load photo')
