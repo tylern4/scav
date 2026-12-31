@@ -207,7 +207,7 @@ install` and signing happen on first sync/open there).
 cd frontend
 npm install
 # Bundle mode: bake your backend URL into the web build, then sync into ios/
-VITE_API_BASE=https://your-scav-host:8000 npm run cap:sync
+VITE_API_BASE=https://your-scav-host:8000 VITE_PUBLIC_WEB_URL=https://your-scav-host:8080 npm run cap:sync
 npm run cap:open   # opens frontend/ios/App/App.xcworkspace in Xcode
 ```
 

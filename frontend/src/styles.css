@@ -46,6 +46,7 @@
 
 * { box-sizing: border-box; }
 
+html { background: var(--bg); }
 body {
   margin: 0;
   background: var(--bg);
@@ -113,7 +114,7 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-ink); outline-offset: -1px; }
 ::placeholder { color: var(--muted); opacity: 1; }
 input[type='range'] { accent-color: var(--accent); padding: 0; }
-@media (max-width: 640px) { input, select, textarea { font-size: 16px; } }
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
 
 label { display: block; font-size: 0.9rem; margin-bottom: 0.25rem; }
 label input, label textarea, label select { margin-top: 0.25rem; }
@@ -151,7 +152,7 @@ a { color: var(--accent-ink); }
 .center-card label { margin-bottom: 0; }
 
 /* --- Shell / topbar --- */
-.shell { max-width: 1280px; margin: 0 auto; padding: 1rem; }
+.shell { max-width: 1280px; margin: 0 auto; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
 .topbar {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
   padding: 0.85rem 0; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border);
@@ -221,6 +222,11 @@ a { color: var(--accent-ink); }
 /* --- Game layout / tasks --- */
 .game-layout { display: grid; grid-template-columns: 1fr 380px; gap: 1rem; align-items: start; }
 @media (max-width: 1100px) { .game-layout { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  .game-layout { display: flex; flex-direction: column; }
+  .map-side { order: -1; width: 100%; }
+  .task-map { height: clamp(240px, 38dvh, 420px); }
+}
 .task-list { display: grid; gap: 0.75rem; }
 .task-card { display: flex; flex-direction: column; gap: 0.5rem; }
 .task-card p { margin: 0; }
@@ -270,6 +276,7 @@ a { color: var(--accent-ink); }
 
 /* --- Map --- */
 .task-map {
+  overscroll-behavior: contain;
   height: 420px; border-radius: var(--radius-lg); border: 1px solid var(--border);
   overflow: hidden; z-index: 0; box-shadow: var(--shadow);
 }
@@ -328,17 +335,18 @@ a { color: var(--accent-ink); }
 .lightbox-backdrop {
   position: fixed; inset: 0; z-index: 1000;
   background: rgba(0, 0, 0, 0.65);
-  display: grid; place-items: center; padding: 1rem;
+  display: grid; place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
 }
 .lightbox {
-  margin: 0; width: min(920px, 95vw); max-height: 92vh; overflow: auto;
+  margin: 0; width: min(920px, 95vw); max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain;
   background: var(--surface); color: var(--text);
   border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
   padding: 1rem;
 }
 .lightbox h3 { margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .lightbox-photo { display: grid; place-items: center; margin: 0.75rem 0; }
-.lightbox-photo img { max-width: 100%; max-height: 68vh; object-fit: contain; border-radius: var(--radius); }
+.lightbox-photo img { max-width: 100%; max-height: 68vh; max-height: 68dvh; object-fit: contain; border-radius: var(--radius); }
 .lightbox-photo .photo-thumb { max-height: 68vh; }
 .lightbox-meta p { margin: 0.3rem 0; }
 
@@ -349,4 +357,6 @@ a { color: var(--accent-ink); }
 }
 
 section { margin-top: 1.5rem; }
+section:has(> .table) { overflow-x: auto; }
+button, .btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 h3 { margin-top: 0; }

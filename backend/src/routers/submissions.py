@@ -46,6 +46,8 @@ async def submit_photo(
     user: Annotated[User, Depends(get_current_user)],
     photo: UploadFile = File(...),
     note: str | None = Form(default=None),
+    latitude: float | None = Form(default=None),
+    longitude: float | None = Form(default=None),
 ):
     """Complete a task by uploading a photo. EXIF GPS/time are extracted and
     the distance from the task location is computed when both are known."""
@@ -54,6 +56,11 @@ async def submit_photo(
         raise HTTPException(status_code=404, detail="Task not found")
     # Owner or member only (raises 403 otherwise).
     get_accessible_game(db, task.game_id, user)
+
+    if (latitude is not None and not -90 <= latitude <= 90) or (
+        longitude is not None and not -180 <= longitude <= 180
+    ):
+        raise HTTPException(status_code=400, detail="Invalid latitude/longitude")
 
     content_type = (photo.content_type or "").lower()
     data = await photo.read()
@@ -65,6 +72,10 @@ async def submit_photo(
         raise HTTPException(status_code=400, detail=f"Unsupported photo type: {content_type}")
 
     exif = parse_exif(data)
+    # iOS WKWebView strips EXIF GPS from live camera captures, so the client
+    # may send its current position with the upload as a fallback location.
+    photo_lat = exif.latitude if exif.latitude is not None else latitude
+    photo_lng = exif.longitude if exif.longitude is not None else longitude
     # iPhone HEIC: store a JPEG conversion so browsers can display thumbnails.
     stored_data = decode_heic_to_jpeg(data)
     stored_type = "image/jpeg" if stored_data is not data and is_heic(data) else (content_type or "image/jpeg")
@@ -78,12 +89,12 @@ async def submit_photo(
 
     distance = None
     if (
-        exif.latitude is not None
-        and exif.longitude is not None
+        photo_lat is not None
+        and photo_lng is not None
         and task.latitude is not None
         and task.longitude is not None
     ):
-        distance = haversine_m(task.latitude, task.longitude, exif.latitude, exif.longitude)
+        distance = haversine_m(task.latitude, task.longitude, photo_lat, photo_lng)
 
     game = db.get(Game, task.game_id)
     auto_approve = (
@@ -101,8 +112,8 @@ async def submit_photo(
         sub.content_type = stored_type
         sub.size_bytes = len(stored_data)
         sub.note = note
-        sub.exif_latitude = exif.latitude
-        sub.exif_longitude = exif.longitude
+        sub.exif_latitude = photo_lat
+        sub.exif_longitude = photo_lng
         sub.exif_taken_at = exif.taken_at
         sub.distance_meters = distance
         # A replaced photo needs re-verification unless points auto-approve.
@@ -121,8 +132,8 @@ async def submit_photo(
             content_type=stored_type,
             size_bytes=len(stored_data),
             note=note,
-            exif_latitude=exif.latitude,
-            exif_longitude=exif.longitude,
+            exif_latitude=photo_lat,
+            exif_longitude=photo_lng,
             exif_taken_at=exif.taken_at,
             distance_meters=distance,
             verified_at=approved_at,

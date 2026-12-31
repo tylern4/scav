@@ -170,7 +170,10 @@ export default function GamePage({
   async function makeInvite() {
     try {
       const inv = await api.createInvite(game.id)
-      setInviteUrl(`${window.location.origin}${inv.signup_path}`)
+      // In the bundled iOS app window.location.origin is capacitor://localhost;
+      // shareable links must use the public web URL when configured.
+      const publicWebUrl = (import.meta.env.VITE_PUBLIC_WEB_URL as string | undefined)?.replace(/\/$/, '')
+      setInviteUrl(`${publicWebUrl || window.location.origin}${inv.signup_path}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create invite')
     }
@@ -433,7 +436,19 @@ function TaskCard({
     setLocalError('')
     onError('')
     try {
-      await api.submitPhoto(task.id, file, note || undefined)
+      // Attach current GPS as fallback in case the photo has no EXIF
+      // location (iOS camera captures lose EXIF in WKWebView). Best-effort
+      // with a short timeout so upload is never blocked on location.
+      let gps: { lat: number; lng: number } | null = null
+      try {
+        gps = await Promise.race([
+          getMyLocation(),
+          new Promise<never>((_, rej) => window.setTimeout(() => rej(new Error('timeout')), 3000)),
+        ])
+      } catch {
+        gps = null
+      }
+      await api.submitPhoto(task.id, file, note || undefined, gps)
       setNote('')
       onChanged()
     } catch (e) {

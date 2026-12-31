@@ -119,10 +119,21 @@ export const api = {
     request<Task>(`/tasks/${taskId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteTask: (taskId: number) => request<void>(`/tasks/${taskId}`, { method: 'DELETE' }),
 
-  submitPhoto: (taskId: number, photo: File, note?: string) => {
+  submitPhoto: (
+    taskId: number,
+    photo: File,
+    note?: string,
+    gps?: { lat: number; lng: number } | null,
+  ) => {
     const form = new FormData()
     form.append('photo', photo)
     if (note) form.append('note', note)
+    // Fallback location when the photo itself carries no EXIF GPS
+    // (e.g. live camera captures on iOS, where WebKit strips EXIF).
+    if (gps) {
+      form.append('latitude', String(gps.lat))
+      form.append('longitude', String(gps.lng))
+    }
     return request<Submission>(`/tasks/${taskId}/submissions`, { method: 'POST', body: form })
   },
   listSubmissions: (gameId: number) => request<Submission[]>(`/games/${gameId}/submissions`),

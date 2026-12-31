@@ -56,7 +56,21 @@ export interface GeoPoint {
  * browser does block it, map that error to instructions instead of a
  * generic "permission denied".
  */
-export function getMyLocation(): Promise<GeoPoint> {
+export async function getMyLocation(): Promise<GeoPoint> {
+  // Native (Capacitor iOS/Android): use the plugin so location permission
+  // is the app's own prompt, not WebKit's flaky per-origin web prompt.
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+  if (cap?.isNativePlatform?.()) {
+    try {
+      const { Geolocation } = await import('@capacitor/geolocation')
+      const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 })
+      return { lat: pos.coords.latitude, lng: pos.coords.longitude }
+    } catch {
+      throw new Error(
+        'Location permission denied or unavailable — enable Location for Scav in your device Settings, or enter coordinates manually below.',
+      )
+    }
+  }
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('Geolocation is not supported by this browser. Enter coordinates manually below.'))

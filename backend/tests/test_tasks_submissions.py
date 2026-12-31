@@ -1,6 +1,7 @@
 import io
 
 import piexif
+import pytest
 from PIL import Image
 
 from src.exif_utils import decode_heic_to_jpeg, is_heic, parse_exif
@@ -182,6 +183,29 @@ def test_auto_approve_requires_photo_inside_circle(client, gm, game, hunter):
     assert res.status_code == 200 and res.json()["verified_at"] is not None
     lb = client.get(f"/api/games/{game['id']}/leaderboard", headers=gm_headers).json()
     assert lb[0]["points"] == 150
+
+
+def test_client_gps_fallback_when_exif_missing(client, gm, game, hunter):
+    # iOS strips EXIF GPS from camera captures; client sends lat/lng instead.
+    task = _make_task(client, gm, game, points=150, radius_meters=500)
+    _, h_headers = hunter
+    sub = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("p.jpg", _plain_jpeg(), "image/jpeg")},
+        data={"latitude": "37.775", "longitude": "-122.419444"},
+    ).json()
+    assert sub["exif_latitude"] == pytest.approx(37.775)
+    assert sub["distance_meters"] is not None and sub["distance_meters"] < 1
+    assert sub["verified_at"] is not None  # inside circle -> auto-approved
+
+    bad = client.post(
+        f"/api/tasks/{task['id']}/submissions",
+        headers=h_headers,
+        files={"photo": ("p.jpg", _plain_jpeg(), "image/jpeg")},
+        data={"latitude": "999"},
+    )
+    assert bad.status_code == 400
 
 
 def test_auto_approve_no_exif_location_stays_pending(client, gm, game, hunter):
