@@ -274,6 +274,7 @@ a { color: var(--accent-ink); }
   overflow: hidden; z-index: 0; box-shadow: var(--shadow);
 }
 .task-map.task-picker { height: 320px; }
+.map-loading { display: grid; place-items: center; text-align: center; padding: 1rem; }
 .photo-pin.leaflet-div-icon { background: transparent; border: none; }
 .photo-pin span {
   font-size: 18px; line-height: 28px; display: block; text-align: center;

@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .migrations import run_migrations
-from .routers import auth, games, submissions, tasks
+from .routers import auth, config, games, submissions, tasks
 from .storage import storage
 
 
@@ -31,6 +31,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router, prefix="/api")
+app.include_router(config.router, prefix="/api")
 app.include_router(games.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
 app.include_router(submissions.router, prefix="/api")

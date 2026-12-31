@@ -110,6 +110,30 @@ else
   RUSTFS_CONSOLE_PORT=$(ask "RustFS console port (host)" "9001")
 fi
 
+# --- Map provider -------------------------------------------------------------------
+MAP_PROVIDER=$(ask "Map provider: 1 = OpenStreetMap (free), 2 = MapQuest, 3 = Google Maps, 4 = Apple Maps" "1")
+MAPQUEST_API_KEY=""; GOOGLE_MAPS_API_KEY=""
+APPLE_MAPKIT_KEY_ID=""; APPLE_MAPKIT_TEAM_ID=""; APPLE_MAPKIT_PRIVATE_KEY=""
+case "$MAP_PROVIDER" in
+  2|mapquest)
+    MAP_PROVIDER="mapquest"
+    MAPQUEST_API_KEY=$(ask "MapQuest API key" "")
+    ;;
+  3|google)
+    MAP_PROVIDER="google"
+    GOOGLE_MAPS_API_KEY=$(ask "Google Maps API key (browser-restricted; needs billing enabled)" "")
+    ;;
+  4|apple)
+    MAP_PROVIDER="apple"
+    APPLE_MAPKIT_KEY_ID=$(ask "Apple MapKit key ID" "")
+    APPLE_MAPKIT_TEAM_ID=$(ask "Apple team ID" "")
+    APPLE_MAPKIT_PRIVATE_KEY=$(ask_secret "Apple .p8 private key, base64 one line: base64 -w0 AuthKey_XXXX.p8 (blank = skip)")
+    ;;
+  *)
+    MAP_PROVIDER="osm"
+    ;;
+esac
+
 # --- Ports ------------------------------------------------------------------------
 FRONTEND_PORT=$(ask "Frontend port (host)" "8080")
 BACKEND_PORT=$(ask "Backend port (host)" "8000")
@@ -122,6 +146,12 @@ POSTGRES_PASSWORD=$POSTGRES_PASSWORD
 POSTGRES_DB=$POSTGRES_DB
 JWT_SECRET=$JWT_SECRET
 INVITE_CODE=$INVITE_CODE
+MAP_PROVIDER=$MAP_PROVIDER
+MAPQUEST_API_KEY=$MAPQUEST_API_KEY
+GOOGLE_MAPS_API_KEY=$GOOGLE_MAPS_API_KEY
+APPLE_MAPKIT_KEY_ID=$APPLE_MAPKIT_KEY_ID
+APPLE_MAPKIT_TEAM_ID=$APPLE_MAPKIT_TEAM_ID
+APPLE_MAPKIT_PRIVATE_KEY=$APPLE_MAPKIT_PRIVATE_KEY
 RUSTFS_ACCESS_KEY=$RUSTFS_ACCESS_KEY
 RUSTFS_SECRET_KEY=$RUSTFS_SECRET_KEY
 S3_BUCKET=$S3_BUCKET

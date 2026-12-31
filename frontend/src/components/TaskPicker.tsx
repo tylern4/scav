@@ -3,6 +3,9 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { formatDistance } from '../utils'
 import { useUnits } from '../units'
+import { useMapConfig, type MapConfig } from '../mapConfig'
+import { AppleTaskPicker } from './AppleMaps'
+import { GoogleTaskPicker } from './GoogleMaps'
 import { ensureLeafletIcon } from './leafletIcon'
 
 ensureLeafletIcon()
@@ -18,7 +21,15 @@ interface Props {
  * Map for picking a task location: click (or drag the pin) to set the point,
  * and the geofence circle is drawn around it at the chosen radius.
  */
-export default function TaskPicker({ latitude, longitude, radiusMeters, onPick }: Props) {
+export default function TaskPicker(props: Props) {
+  const config = useMapConfig()
+  if (!config) return <div className="task-map task-picker map-loading muted">Loading map…</div>
+  if (config.provider === 'google') return <GoogleTaskPicker {...props} apiKey={config.googleMapsApiKey} />
+  if (config.provider === 'apple') return <AppleTaskPicker {...props} token={config.appleToken} />
+  return <LeafletTaskPicker {...props} config={config} />
+}
+
+function LeafletTaskPicker({ latitude, longitude, radiusMeters, onPick, config }: Props & { config: MapConfig }) {
   const { units } = useUnits()
   const elRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -34,9 +45,16 @@ export default function TaskPicker({ latitude, longitude, radiusMeters, onPick }
     const center: [number, number] =
       latitude !== null && longitude !== null ? [latitude, longitude] : [37.7749, -122.4194]
     const map = L.map(elRef.current).setView(center, 14)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map)
+    if (config.provider === 'mapquest' && config.mapquestApiKey) {
+      L.tileLayer(`https://tile{s}.mapquestapi.com/osm/{z}/{x}/{y}.png?apiKey=${config.mapquestApiKey}`, {
+        subdomains: '1234',
+        attribution: '&copy; MapQuest | &copy; OpenStreetMap contributors',
+      }).addTo(map)
+    } else {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+      }).addTo(map)
+    }
     mapRef.current = map
     const onClick: L.LeafletMouseEventHandlerFn = (e) => {
       onPickRef.current(e.latlng.lat, e.latlng.lng)

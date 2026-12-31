@@ -2,8 +2,11 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Submission, Task } from '../types'
-import { circleRelation, formatDateTime, formatDistance } from '../utils'
+import { useMapConfig, type MapConfig } from '../mapConfig'
+import { circlePopupHtml, photoPopupHtml, taskPopupHtml } from '../mapPopups'
 import { useUnits } from '../units'
+import { AppleTaskMap } from './AppleMaps'
+import { GoogleTaskMap } from './GoogleMaps'
 import { ensureLeafletIcon } from './leafletIcon'
 
 ensureLeafletIcon()
@@ -15,7 +18,15 @@ interface Props {
   onSelect?: (task: Task) => void
 }
 
-export default function TaskMap({ tasks, submissions = [], origin, onSelect }: Props) {
+export default function TaskMap(props: Props) {
+  const config = useMapConfig()
+  if (!config) return <div className="task-map map-loading muted">Loading map…</div>
+  if (config.provider === 'google') return <GoogleTaskMap {...props} apiKey={config.googleMapsApiKey} />
+  if (config.provider === 'apple') return <AppleTaskMap {...props} token={config.appleToken} />
+  return <LeafletTaskMap {...props} config={config} />
+}
+
+function LeafletTaskMap({ tasks, submissions = [], origin, onSelect, config }: Props & { config: MapConfig }) {
   const { units } = useUnits()
   const elRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -28,9 +39,16 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
     if (!elRef.current || mapRef.current) return
     const center: [number, number] = origin ? [origin.lat, origin.lng] : [37.7749, -122.4194]
     const map = L.map(elRef.current).setView(center, origin ? 13 : 12)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map)
+    if (config.provider === 'mapquest' && config.mapquestApiKey) {
+      L.tileLayer(`https://tile{s}.mapquestapi.com/osm/{z}/{x}/{y}.png?apiKey=${config.mapquestApiKey}`, {
+        subdomains: '1234',
+        attribution: '&copy; MapQuest | &copy; OpenStreetMap contributors',
+      }).addTo(map)
+    } else {
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+      }).addTo(map)
+    }
     layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
     return () => {
@@ -65,17 +83,11 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
           weight: 1.5,
           fillOpacity: 0.1,
         })
-          .bindPopup(
-            `<strong>${escapeHtml(t.title)}</strong><br/>Completion area: within ${formatDistance(t.radius_meters, units)} of this point`,
-          )
+          .bindPopup(circlePopupHtml(t, units))
           .addTo(layer)
       }
       const marker = L.marker([t.latitude, t.longitude])
-        .bindPopup(
-          `<strong>${escapeHtml(t.title)}</strong><br/>${escapeHtml(t.location_name ?? '')}<br/>` +
-            `${t.points} pts${t.completed ? ' · completed ✓' : ''}` +
-            (t.distance_meters !== null ? `<br/>${formatDistance(t.distance_meters, units)} away` : ''),
-        )
+        .bindPopup(taskPopupHtml(t, units))
         .addTo(layer)
       marker.on('click', () => onSelectRef.current?.(t))
       bounds.push([t.latitude, t.longitude])
@@ -114,7 +126,6 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
           interactive: false,
         }).addTo(layer)
       }
-      const rel = circleRelation(s.distance_meters, s.task_radius_meters)
       const photoMarker = L.marker(renderPos, {
         zIndexOffset: 500,
         icon: L.divIcon({
@@ -124,25 +135,7 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
           iconAnchor: [-6, 30],
         }),
       })
-        .bindPopup(
-          `<strong>📷 ${escapeHtml(s.task_title ?? task?.title ?? 'Photo')}</strong><br/>` +
-            `${escapeHtml(s.user_name ?? 'Hunter')}` +
-            (s.verified_at
-              ? ' · <span style="color:var(--success);font-weight:700">verified ✓</span>'
-              : ' · awaiting verification') +
-            `<br/>${s.exif_taken_at ? 'Taken' : 'Submitted'}: ${escapeHtml(formatDateTime(s.exif_taken_at ?? s.created_at))}<br/>` +
-            (s.distance_meters !== null
-              ? `From task point: ${formatDistance(s.distance_meters, units)}`
-              : 'Distance from task unknown') +
-            (rel
-              ? rel.edgeDistanceMeters === 0
-                ? `<br/><span style="color:var(--success);font-weight:700">On the completion circle edge (radius ${formatDistance(s.task_radius_meters, units)})</span>`
-                : `<br/><span style="color:${rel.inside ? 'var(--success)' : 'var(--warn)'};font-weight:700">${rel.inside ? 'Inside' : 'Outside'} completion circle — ${formatDistance(rel.edgeDistanceMeters, units)} ${rel.inside ? 'inside' : 'outside'} (radius ${formatDistance(s.task_radius_meters, units)})</span>`
-              : s.task_radius_meters
-                ? `<br/>Circle radius: ${formatDistance(s.task_radius_meters, units)}`
-                : '') +
-            (s.note ? `<br/>“${escapeHtml(s.note)}”` : ''),
-        )
+        .bindPopup(photoPopupHtml(s, task, units))
         .addTo(layer)
       if (task) photoMarker.on('click', () => onSelectRef.current?.(task))
       bounds.push(photoPos)
@@ -165,6 +158,4 @@ export default function TaskMap({ tasks, submissions = [], origin, onSelect }: P
   return <div ref={elRef} className="task-map" data-testid="task-map" />
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
-}
+

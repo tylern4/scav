@@ -21,6 +21,16 @@ class Settings(BaseSettings):
     s3_secret_access_key: str = ""
     # Optional public base URL (CDN / public bucket) used for photo URLs.
     s3_public_url: str = ""
+
+    # --- Map provider: osm | mapquest | google | apple ---
+    map_provider: str = "osm"
+    mapquest_api_key: str = ""
+    google_maps_api_key: str = ""
+    apple_mapkit_key_id: str = ""
+    apple_mapkit_team_id: str = ""
+    # Apple .p8 private key as PEM text, base64 DER, or a file path below.
+    apple_mapkit_private_key: str = ""
+    apple_mapkit_private_key_path: str = ""
     uploads_dir: str = "/tmp/scav-uploads"
 
 

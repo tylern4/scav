@@ -91,6 +91,25 @@ though the app itself works fine over HTTP. For local testing you can:
   ("Can't use GPS? Enter coordinates"), which sorts tasks nearest-first from
   any lat/lng you type. It also auto-opens when GPS fails.
 
+## Map providers
+
+The map provider is configurable in `.env` (`setup.sh` asks too). The
+backend serves the effective config at `GET /api/config/maps` (public
+browser keys only; Apple tokens are signed server-side) and falls back to
+OpenStreetMap if the selected provider's key/token is missing.
+
+| `MAP_PROVIDER` | What it uses | Needs |
+| -------------- | ------------ | ----- |
+| `osm` (default) | Leaflet + OpenStreetMap tiles | nothing |
+| `mapquest` | Leaflet + MapQuest tiles | `MAPQUEST_API_KEY` |
+| `google` | Google Maps JS API | `GOOGLE_MAPS_API_KEY` (browser-restricted key; Google billing enabled) |
+| `apple` | Apple MapKit JS | `APPLE_MAPKIT_KEY_ID`, `APPLE_MAPKIT_TEAM_ID`, `APPLE_MAPKIT_PRIVATE_KEY` (the `.p8` key base64-encoded on one line: `base64 -w0 AuthKey_XXXX.p8`) |
+
+Notes: Google requires the official JS API (billing account, referrer-
+restricted key). Apple tokens are signed by the backend (ES256, ~25 min
+expiry) from the `.p8` key — keep that key server-side only; it never
+reaches the browser. MapQuest/OSM share the Leaflet implementation.
+
 ## Development
 
 Backend tests run against SQLite (no Postgres needed); production uses
