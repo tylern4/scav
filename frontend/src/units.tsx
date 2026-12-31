@@ -12,9 +12,11 @@ const Ctx = createContext<UnitsCtx | null>(null)
 
 function initialUnits(): DistanceUnits {
   try {
-    return localStorage.getItem(UNITS_KEY) === 'imperial' ? 'imperial' : 'metric'
+    const stored = localStorage.getItem(UNITS_KEY)
+    // 'imperial' was the pre-rename stored value for feet.
+    return stored === 'feet' || stored === 'imperial' ? 'feet' : 'meters'
   } catch {
-    return 'metric'
+    return 'meters'
   }
 }
 

@@ -120,7 +120,7 @@ function LeafletTaskPicker({ latitude, longitude, radiusMeters, onPick, config }
         {latitude !== null && longitude !== null
           ? ` Point: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}` +
             (radiusMeters && radiusMeters > 0
-              ? ` — can be completed within ${formatDistance(radiusMeters, units)}${units === 'imperial' ? ` (${formatDistance(radiusMeters, 'metric')})` : ''} of the point.`
+              ? ` — can be completed within ${formatDistance(radiusMeters, units)}${units === 'feet' ? ` (${formatDistance(radiusMeters, 'meters')})` : ''} of the point.`
               : ' — no geofence radius set.')
           : ' No point selected yet.'}
       </p>

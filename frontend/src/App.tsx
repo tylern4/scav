@@ -91,19 +91,19 @@ function Home({ onLogout }: { onLogout: () => void }) {
           <div className="unit-toggle" role="group" aria-label="Distance units">
             <button
               type="button"
-              className={units === 'metric' ? 'unit-active' : ''}
-              aria-pressed={units === 'metric'}
-              onClick={() => setUnits('metric')}
+              className={units === 'meters' ? 'unit-active' : ''}
+              aria-pressed={units === 'meters'}
+              onClick={() => setUnits('meters')}
             >
-              Metric
+              Meters
             </button>
             <button
               type="button"
-              className={units === 'imperial' ? 'unit-active' : ''}
-              aria-pressed={units === 'imperial'}
-              onClick={() => setUnits('imperial')}
+              className={units === 'feet' ? 'unit-active' : ''}
+              aria-pressed={units === 'feet'}
+              onClick={() => setUnits('feet')}
             >
-              Imperial
+              Feet
             </button>
           </div>
           <button type="button" className="btn-ghost icon-btn" onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle dark mode">

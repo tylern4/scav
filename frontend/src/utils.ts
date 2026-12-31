@@ -1,11 +1,11 @@
-export type DistanceUnits = 'metric' | 'imperial'
+export type DistanceUnits = 'meters' | 'feet'
 
 export function formatDistance(
   m: number | null | undefined,
-  units: DistanceUnits = 'metric',
+  units: DistanceUnits = 'meters',
 ): string {
   if (m === null || m === undefined) return '—'
-  if (units === 'imperial') {
+  if (units === 'feet') {
     const feet = m * 3.28084
     if (feet < 5280) return `${Math.round(feet)} ft`
     return `${(m / 1609.344).toFixed(1)} mi`
